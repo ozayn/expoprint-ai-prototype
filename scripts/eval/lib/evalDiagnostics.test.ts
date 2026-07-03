@@ -4,6 +4,7 @@ import { emptyBrandAuditRow } from "../../../src/lib/evalLocal/brandAuditRow.js"
 import {
   computeExtractionDiagnosticsSummary,
   diagnosticReasonsForRow,
+  formatActiveDiagnosticFilterLine,
   rowMatchesDiagnosticFilter,
 } from "../../../src/lib/evalLocal/evalDiagnostics.js";
 
@@ -72,12 +73,41 @@ function testSummaryCounts(): void {
   assert.ok(summary.reasonCounts.some((entry) => entry.reason === "blocked"));
 }
 
+function testFetchErrorFilter(): void {
+  assert.equal(
+    rowMatchesDiagnosticFilter(
+      row({ status: "fetch_error", error_message: "website fetch failed" }),
+      "fetch_error",
+    ),
+    true,
+  );
+}
+
+function testUnknownFilter(): void {
+  assert.equal(
+    rowMatchesDiagnosticFilter(
+      row({ status: "fetch_error", error_message: "" }),
+      "unknown",
+    ),
+    true,
+  );
+}
+
+function testActiveDiagnosticFilterLine(): void {
+  const line = formatActiveDiagnosticFilterLine("fetch_error", 132);
+  assert.ok(line.includes("Fetch error"));
+  assert.ok(line.includes("132"));
+}
+
 function main(): void {
   testInferBlockedFromErrorMessage();
   testInferShallowSuccess();
   testMetadataDiagnosticsPreferred();
   testPartialFromFetchStatus();
   testSummaryCounts();
+  testFetchErrorFilter();
+  testUnknownFilter();
+  testActiveDiagnosticFilterLine();
   console.log("evalDiagnostics.test.ts: all checks passed");
 }
 

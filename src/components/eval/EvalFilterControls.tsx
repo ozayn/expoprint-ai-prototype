@@ -23,6 +23,7 @@ type Props = {
   showNotRunStatus?: boolean;
   searchPlaceholder?: string;
   activeSummary?: string;
+  diagnosticFilterLine?: string;
   resultCountLine?: string;
   processedMatchLine?: string;
   statusCounts?: Record<EvalNormalizedStatus, number>;
@@ -32,6 +33,7 @@ export function EvalFilterControls({
   showNotRunStatus = true,
   searchPlaceholder = "Search domain, URL, project, business…",
   activeSummary,
+  diagnosticFilterLine,
   resultCountLine,
   processedMatchLine,
   statusCounts,
@@ -162,6 +164,10 @@ export function EvalFilterControls({
         <p className="text-xs text-zinc-500">
           <span className="text-zinc-400">Active:</span> {activeSummary}
         </p>
+      ) : null}
+
+      {diagnosticFilterLine ? (
+        <p className="text-xs text-zinc-600">{diagnosticFilterLine}</p>
       ) : null}
 
       {resultCountLine ? (

@@ -35,7 +35,11 @@ export type DiagnosticQuickFilter =
   | "shallow"
   | "blocked"
   | "timeout"
-  | "partial";
+  | "partial"
+  | "fetch_error"
+  | "unknown";
+
+export type DiagnosticFilter = DiagnosticQuickFilter | DiagnosticReason | "all";
 
 export type DiagnosticReasonCount = {
   reason: DiagnosticReason;
@@ -236,23 +240,54 @@ export function isBlockedOrFetchErrorRow(row: BrandAuditRow): boolean {
 
 export function parseDiagnosticFilterParam(
   value: string | undefined,
-): DiagnosticQuickFilter | "all" {
-  const v = value?.trim().toLowerCase();
-  if (
-    v === "failed" ||
-    v === "shallow" ||
-    v === "blocked" ||
-    v === "timeout" ||
-    v === "partial"
-  ) {
-    return v;
+): DiagnosticFilter {
+  const v = value?.trim().toLowerCase().replace(/\s+/g, "_");
+  if (!v || v === "all") return "all";
+  const quickFilters: DiagnosticQuickFilter[] = [
+    "failed",
+    "shallow",
+    "blocked",
+    "timeout",
+    "partial",
+    "fetch_error",
+    "unknown",
+  ];
+  if (quickFilters.includes(v as DiagnosticQuickFilter)) {
+    return v as DiagnosticQuickFilter;
+  }
+  if ((DIAGNOSTIC_REASONS as readonly string[]).includes(v)) {
+    return v as DiagnosticReason;
   }
   return "all";
 }
 
+export function diagnosticFilterLabel(
+  filter: Exclude<DiagnosticFilter, "all">,
+): string {
+  if (filter === "failed") return "Failed rows";
+  if (filter === "shallow") return "Low scrape depth (0–1 pages)";
+  if (filter === "partial") return "Partial extraction";
+  return DIAGNOSTIC_REASON_LABELS[filter as DiagnosticReason] ?? filter;
+}
+
+export function countRowsMatchingDiagnosticFilter(
+  rows: BrandAuditRow[],
+  filter: DiagnosticFilter,
+): number {
+  if (filter === "all") return rows.length;
+  return rows.filter((row) => rowMatchesDiagnosticFilter(row, filter)).length;
+}
+
+export function formatActiveDiagnosticFilterLine(
+  filter: Exclude<DiagnosticFilter, "all">,
+  count: number,
+): string {
+  return `Diagnostic filter: ${diagnosticFilterLabel(filter)} · ${count.toLocaleString()} rows`;
+}
+
 export function rowMatchesDiagnosticFilter(
   row: BrandAuditRow,
-  filter: DiagnosticQuickFilter | "all",
+  filter: DiagnosticFilter,
 ): boolean {
   if (filter === "all") return true;
   if (filter === "failed") {
@@ -269,6 +304,15 @@ export function rowMatchesDiagnosticFilter(
   }
   if (filter === "partial") {
     return isPartialExtractionRow(row);
+  }
+  if (filter === "fetch_error") {
+    return diagnosticReasonsForRow(row).includes("fetch_error");
+  }
+  if (filter === "unknown") {
+    return diagnosticReasonsForRow(row).includes("unknown");
+  }
+  if ((DIAGNOSTIC_REASONS as readonly string[]).includes(filter)) {
+    return diagnosticReasonsForRow(row).includes(filter as DiagnosticReason);
   }
   return true;
 }

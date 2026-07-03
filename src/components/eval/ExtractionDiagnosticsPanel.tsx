@@ -3,8 +3,10 @@ import type { BrandAuditRow } from "@/lib/evalLocal/brandAuditRow";
 import {
   computeExtractionDiagnosticsSummary,
   DIAGNOSTIC_REASON_LABELS,
-  parseDiagnosticFilterParam,
+  type DiagnosticFilter,
   type DiagnosticQuickFilter,
+  type DiagnosticReason,
+  parseDiagnosticFilterParam,
 } from "@/lib/evalLocal/evalDiagnostics";
 import { EvalHorizontalBars, barWidthsFromCounts } from "./EvalHorizontalBars";
 import {
@@ -22,7 +24,7 @@ type Props = {
 const QUICK_FILTERS: {
   id: DiagnosticQuickFilter | "failed";
   label: string;
-  reason?: "blocked" | "timeout";
+  reason?: DiagnosticReason;
   countKey?: keyof ReturnType<typeof computeExtractionDiagnosticsSummary>;
 }[] = [
   { id: "failed", label: "Show failed rows", countKey: "failedRows" },
@@ -31,8 +33,10 @@ const QUICK_FILTERS: {
     label: "Show shallow rows",
     countKey: "shallowSuccessRows",
   },
+  { id: "fetch_error", label: "Show fetch-error rows", reason: "fetch_error" },
   { id: "blocked", label: "Show blocked rows", reason: "blocked" },
   { id: "timeout", label: "Show timeout rows", reason: "timeout" },
+  { id: "unknown", label: "Show unknown rows", reason: "unknown" },
   {
     id: "partial",
     label: "Show partial rows",
@@ -43,7 +47,7 @@ const QUICK_FILTERS: {
 function diagnosticHref(
   basePath: string,
   searchParams: EvalViewerQueryParams,
-  filter: DiagnosticQuickFilter | "failed" | "all",
+  filter: DiagnosticFilter | "failed" | "all",
 ): string {
   const next = patchEvalViewerQuery(searchParams, {
     diagnostic: filter === "all" ? "" : filter,
@@ -58,6 +62,24 @@ function diagnosticHref(
   return buildEvalViewerHref(basePath, next);
 }
 
+function reasonFilterForBar(
+  reason: DiagnosticReason,
+): Exclude<DiagnosticFilter, "all"> {
+  if (reason === "scrape_depth_low") return "shallow";
+  if (reason === "body_truncated") return "partial";
+  return reason;
+}
+
+function isReasonFilterActive(
+  activeFilter: DiagnosticFilter,
+  reason: DiagnosticReason,
+): boolean {
+  if (activeFilter === reason) return true;
+  if (activeFilter === "shallow" && reason === "scrape_depth_low") return true;
+  if (activeFilter === "partial" && reason === "body_truncated") return true;
+  return false;
+}
+
 export function ExtractionDiagnosticsPanel({
   rows,
   basePath,
@@ -66,6 +88,8 @@ export function ExtractionDiagnosticsPanel({
   const summary = computeExtractionDiagnosticsSummary(rows);
   const activeFilter = parseDiagnosticFilterParam(searchParams.diagnostic);
   const activeStatus = searchParams.status?.trim().toLowerCase();
+  const hasActiveDiagnostic =
+    activeFilter !== "all" || activeStatus === "failed";
   const showPanel =
     summary.failedRows > 0 ||
     summary.shallowSuccessRows > 0 ||
@@ -83,6 +107,12 @@ export function ExtractionDiagnosticsPanel({
     count: entry.count,
     barPercent: reasonBarWidths[index] ?? 0,
     detail: `${entry.count.toLocaleString()} rows`,
+    href: diagnosticHref(
+      basePath,
+      searchParams,
+      reasonFilterForBar(entry.reason),
+    ),
+    isActive: isReasonFilterActive(activeFilter, entry.reason),
   }));
 
   return (
@@ -92,7 +122,8 @@ export function ExtractionDiagnosticsPanel({
       </h2>
       <p className="mt-1 text-xs leading-relaxed text-zinc-500">
         Grouped from row status, scrape depth, fetch metadata, and warnings when
-        available. Use the links below to inspect matching rows in the table.
+        available. Click a reason or use the filters below to inspect matching
+        rows in the table.
       </p>
 
       <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -153,7 +184,7 @@ export function ExtractionDiagnosticsPanel({
             </Link>
           );
         })}
-        {activeFilter !== "all" || activeStatus === "failed" ? (
+        {hasActiveDiagnostic ? (
           <Link
             href={diagnosticHref(basePath, searchParams, "all")}
             className="rounded-full border border-transparent px-3 py-1 text-xs text-zinc-500 hover:text-zinc-800"

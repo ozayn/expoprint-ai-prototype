@@ -8,7 +8,11 @@ import { useOptionalEvalViewerFilters } from "./EvalViewerFilterContext";
 import type { EvalViewMode } from "./EvalViewToggle";
 import type { BrandAuditRow } from "@/lib/evalLocal/brandAuditRow";
 import type { EvalViewerQueryParams } from "@/lib/evalLocal/evalViewerQuery";
-import { parseDiagnosticFilterParam } from "@/lib/evalLocal/evalDiagnostics";
+import {
+  countRowsMatchingDiagnosticFilter,
+  formatActiveDiagnosticFilterLine,
+  parseDiagnosticFilterParam,
+} from "@/lib/evalLocal/evalDiagnostics";
 import {
   countBrandAuditRowsByStatus,
   filterBrandAuditRows,
@@ -44,6 +48,13 @@ function FilteredGallery({
   const filterCtx = useOptionalEvalViewerFilters();
   const statusCounts = useMemo(() => countBrandAuditRowsByStatus(rows), [rows]);
   const diagnosticFilter = parseDiagnosticFilterParam(searchParams?.diagnostic);
+  const diagnosticFilterLine =
+    diagnosticFilter !== "all"
+      ? formatActiveDiagnosticFilterLine(
+          diagnosticFilter,
+          countRowsMatchingDiagnosticFilter(rows, diagnosticFilter),
+        )
+      : undefined;
 
   const filtered = useMemo(() => {
     if (!filterCtx) return rows;
@@ -74,6 +85,7 @@ function FilteredGallery({
         <div className="mb-4">
           <EvalFilterControls
             showNotRunStatus={false}
+            diagnosticFilterLine={diagnosticFilterLine}
             resultCountLine={`Showing ${filtered.length.toLocaleString()} of ${rows.length.toLocaleString()} rows`}
             processedMatchLine={processedMatchLine}
             statusCounts={statusCounts}

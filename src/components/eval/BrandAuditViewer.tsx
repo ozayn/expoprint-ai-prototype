@@ -214,7 +214,7 @@ export function BrandAuditViewer({
   if (enableFieldFilters) {
     return (
       <EvalViewerFilterProvider
-        key={statusFilterFromQueryParams(searchParams)}
+        key={`${statusFilterFromQueryParams(searchParams)}:${searchParams.diagnostic ?? ""}`}
         initialStatusFilter={statusFilterFromQueryParams(searchParams)}
         urlSync={{ basePath, searchParams }}
       >

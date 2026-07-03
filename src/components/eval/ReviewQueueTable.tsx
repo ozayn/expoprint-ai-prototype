@@ -24,10 +24,14 @@ import {
 import type { BrandAuditRow } from "@/lib/evalLocal/brandAuditRow";
 import { parseDuplicateVariants } from "@/lib/evalLocal/evalCanonicalDedup";
 import {
+  countRowsMatchingDiagnosticFilter,
   diagnosticReasonsForRow,
+  formatActiveDiagnosticFilterLine,
+  parseDiagnosticFilterParam,
   parseExtractionWarnings,
   parseScrapeDepthDiagnostics,
 } from "@/lib/evalLocal/evalDiagnostics";
+import { normalizeEvalStatus } from "@/lib/evalLocal/normalizeEvalStatus";
 import {
   countBrandAuditRowsByStatus,
   filterBrandAuditRows,
@@ -52,7 +56,6 @@ import {
 } from "./evalTableLayout";
 import { EvalFilterControls } from "./EvalFilterControls";
 import { useOptionalEvalViewerFilters } from "./EvalViewerFilterContext";
-import { parseDiagnosticFilterParam } from "@/lib/evalLocal/evalDiagnostics";
 import type { EvalViewerQueryParams } from "@/lib/evalLocal/evalViewerQuery";
 import {
   newestSourceReviewQueueFromSources,
@@ -98,6 +101,13 @@ export function ReviewQueueTable({
 
   const statusCounts = useMemo(() => countBrandAuditRowsByStatus(rows), [rows]);
   const diagnosticFilter = parseDiagnosticFilterParam(searchParams.diagnostic);
+  const diagnosticFilterLine =
+    diagnosticFilter !== "all"
+      ? formatActiveDiagnosticFilterLine(
+          diagnosticFilter,
+          countRowsMatchingDiagnosticFilter(rows, diagnosticFilter),
+        )
+      : undefined;
 
   const filtered = useMemo(() => {
     if (!filterCtx) return rows;
@@ -137,6 +147,7 @@ export function ReviewQueueTable({
               <EvalFilterControls
                 showNotRunStatus={false}
                 searchPlaceholder="Search domain, URL, project, business…"
+                diagnosticFilterLine={diagnosticFilterLine}
                 resultCountLine={`Showing ${filtered.length.toLocaleString()} of ${rows.length.toLocaleString()} rows`}
                 processedMatchLine={processedMatchLine}
                 statusCounts={statusCounts}
@@ -300,7 +311,10 @@ export function ExpandedRowDetails({
   const scrapeDiagnostics = parseScrapeDepthDiagnostics(row);
   const inferredDiagnostics = diagnosticReasonsForRow(row);
   const warnings = parseExtractionWarnings(row);
+  const isFetchErrorRow =
+    normalizeEvalStatus({ status: row.status }) === "failed";
   const hasScrapeDiagnostics =
+    isFetchErrorRow ||
     scrapeDiagnostics.length > 0 ||
     inferredDiagnostics.length > 0 ||
     warnings.length > 0 ||
@@ -313,6 +327,45 @@ export function ExpandedRowDetails({
 
   return (
     <div className="space-y-8">
+      {isFetchErrorRow ? (
+        <div>
+          <h4 className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">
+            Fetch failure
+          </h4>
+          <dl className="mt-2 space-y-2 text-sm text-zinc-800">
+            <EvalUrlDetailField label="URL" value={row.normalized_url} row={row} />
+            <EvalUrlDetailField
+              label="finalUrl"
+              value={row.website_final_url}
+              row={row}
+            />
+            <EvalDetailField
+              label="websiteFetch.status"
+              value={row.website_fetch_status}
+            />
+            <EvalDetailField
+              label="websiteFetch.reason"
+              value={row.website_fetch_reason || row.error_message}
+            />
+            <EvalDetailField
+              label="scrapeDepthDiagnostics"
+              value={
+                scrapeDiagnostics.length > 0
+                  ? scrapeDiagnostics.join(", ")
+                  : inferredDiagnostics.join(", ")
+              }
+            />
+            <EvalDetailField
+              label="warnings"
+              value={warnings.length > 0 ? warnings.join(" · ") : ""}
+            />
+            <EvalDetailField label="pagesAttempted" value={row.pages_attempted} />
+            <EvalDetailField label="pagesFetched" value={row.pages_inspected} />
+            <EvalDetailField label="pagesFailed" value={row.pages_failed} />
+          </dl>
+        </div>
+      ) : null}
+
       <div className="grid gap-8 lg:grid-cols-2">
         <div>
           <h4 className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">
@@ -362,7 +415,7 @@ export function ExpandedRowDetails({
           </dl>
         </div>
 
-        {hasScrapeDiagnostics ? (
+        {hasScrapeDiagnostics && !isFetchErrorRow ? (
           <div>
             <h4 className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">
               Scrape diagnostics

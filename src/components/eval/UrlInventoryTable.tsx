@@ -22,10 +22,14 @@ import { ExpandedRowDetails } from "./ReviewQueueTable";
 import { UrlInventoryToolbar } from "./UrlInventoryToolbar";
 import {
   countInventoryRowsByStatus,
+  countInventoryRowsMatchingDiagnosticFilter,
   filterUrlInventoryRows,
   normalizedStatusFromInventoryRow,
 } from "@/lib/evalLocal/evalRowFilters";
-import { parseDiagnosticFilterParam } from "@/lib/evalLocal/evalDiagnostics";
+import {
+  formatActiveDiagnosticFilterLine,
+  parseDiagnosticFilterParam,
+} from "@/lib/evalLocal/evalDiagnostics";
 import type { EvalViewerQueryParams } from "@/lib/evalLocal/evalViewerQuery";
 import { showUrlInventoryVariants } from "@/lib/evalLocal/evalViewerQuery";
 import { evalTableColumnHeaderLabel } from "@/lib/evalLocal/evalTableColumns";
@@ -185,6 +189,13 @@ export function UrlInventoryTable({
     [rows],
   );
   const diagnosticFilter = parseDiagnosticFilterParam(searchParams.diagnostic);
+  const diagnosticFilterLine =
+    diagnosticFilter !== "all"
+      ? formatActiveDiagnosticFilterLine(
+          diagnosticFilter,
+          countInventoryRowsMatchingDiagnosticFilter(rows, diagnosticFilter),
+        )
+      : undefined;
 
   const filtered = useMemo(() => {
     const quickFiltered = filterUrlInventoryQuick(rows, quickFilter);
@@ -256,6 +267,7 @@ export function UrlInventoryTable({
           <div className="min-w-0 flex-1">
             <EvalFilterControls
               showNotRunStatus
+              diagnosticFilterLine={diagnosticFilterLine}
               resultCountLine={formatResultCount(sorted.length, rows.length)}
               processedMatchLine={processedMatchLine}
               statusCounts={statusCounts}

@@ -658,22 +658,39 @@ const stages: Stage[] = [
   },
   {
     id: 41,
-    title: "Targeted contact reruns and safer evaluation merging",
-    status: "In progress",
+    title: "Targeted contact reruns, ds_number traceability, and safer evaluation merging",
+    status: "Complete",
     completed: "2026-06-23",
-    lastUpdated: "2026-06-23",
+    lastUpdated: "2026-07-03",
     summary:
-      "Adds targeted missing-contact rerun selection, row-level contact delta reporting, and safer combined review-queue merging so reruns do not silently drop prior successes or richer contact rows. First 50-row missing-contact batch completed; focused missing-email reruns are underway. Row-level contact gains were detected in the first batch, but aggregate email coverage still needs more targeted batches — social coverage moved modestly (+1 pt).",
+      "Targeted missing-contact and missing-email reruns on the ~1,415-site combined queue, with safer merge rules and published `ds_number` traceability. Aggregate contact coverage improved modestly after several targeted batches; failures and shallow rows are not fixed — the dashboard now surfaces where gaps remain.",
     accomplishments: [
       "**Targeted rerun filters** — `eval:extract-and-review` flags: `--missing-contact`, `--missing-email`, `--missing-phone`, `--missing-address`, `--missing-social` (with `--limit` / `--offset` for batching). Default pool still skips already-processed URLs unless these reprocess flags are set.",
       "**Preview counts** — `npm run eval:count-missing-contact` reports merged-queue gaps and how many URL candidates would be selected before a rerun (see `data/eval/README.md`).",
       "**Non-destructive reruns** — Each batch writes new timestamped `extraction_run_*.jsonl` and `review_queue_*.csv`; prior runs are kept. `--combine` merges into a new `review_queue_combined_*.csv` and can publish sanitized JSON + `eval:snapshot` checkpoints.",
       "**Safer failure merge** — Combined merge no longer replaces an older successful row with a newer failed or `fetch_error` rerun; `preserved_previous_success: true` when a prior success is kept.",
-      "**Contact-aware success merge** — Among two successful rows, newer wins when contact quality is equal or better; older richer contact is preserved when a newer success loses email/phone/address/social without meaningful logo/color/offerings gains (`preserved_richer_contact: true`). Noise addresses (social URLs miscast as address, design-note text) are not treated as real contact for merge scoring.",
-      "**Row-level delta report** — `npm run eval:contact-delta -- --latest-run` compares a rerun batch to the pre-rerun combined baseline (not snapshot percentages alone): newly filled fields, unchanged rows, and regressions with example URLs.",
-      "**First missing-contact batch (50 rows)** — 49 successes, 1 `fetch_error` (dreamstime.com). Row-level deltas vs pre-rerun baseline: 11 rows gained at least one contact field (4 email, 2 phone, 6 address, 2 social newly filled). Aggregate snapshot social links on successful rows: ~63% → 64% (+1 pt). Aggregate email coverage did not move materially yet (~45–46% on latest checkpoint) — more targeted batches (especially `--missing-email`) are needed before claiming global email improvement.",
-      "**In progress** — Additional `--missing-email` rerun batches (e.g. offset 100+) to probe email coverage without reprocessing the full ~1,415-site inventory.",
-      "Validation: `npm run lint`, `npm run build`, `npm run eval:count-missing-contact`, `npm run eval:contact-delta`, `npm run eval:merge-quality:test`, `npm run eval:combine-reviews:test`, `npm run eval:select-urls:test`.",
+      "**Contact-aware success merge** — Among two successful rows, newer wins when contact quality is equal or better; older richer contact is preserved when a newer success loses email/phone/address/social without meaningful logo/color/offerings gains (`preserved_richer_contact: true`).",
+      "**Row-level delta report** — `npm run eval:contact-delta -- --latest-run` compares a rerun batch to the pre-rerun combined baseline (field-level before/after, example URLs).",
+      "**ds_number traceability** — Published `/internal/eval` data now preserves `ds_number` for all 1,415 combined review rows (internal traceability; `ds_id` still omitted). Merge backfills `ds_number` when reruns leave it empty. `npm run eval:ds-number-stats` audits coverage.",
+      "**Contact coverage after targeted reruns (1,231 successful rows, latest snapshot)** — email 47% (583 rows), phone 61% (748), social links 64% (792), address/location 56% (685). Modest gains from missing-email/contact batches; not a full-inventory reprocess — more targeted work may still be needed.",
+      "Validation: `npm run lint`, `npm run build`, `npm run eval:count-missing-contact`, `npm run eval:contact-delta`, `npm run eval:ds-number-stats`, `npm run eval:merge-quality:test`, `npm run eval:combine-reviews:test`, `npm run eval:select-urls:test`.",
+    ],
+  },
+  {
+    id: 42,
+    title: "Failure and low-depth diagnostics",
+    status: "Complete",
+    completed: "2026-07-03",
+    summary:
+      "Adds a Failure / low-depth diagnostics panel on `/internal/eval` so the largest remaining failure buckets are visible without guessing. Dashboard and evaluation UI only — extraction and canvas behavior unchanged. `fetch_error` (132 rows) is now the largest failure bucket to inspect next; failures are not fixed by this stage.",
+    accomplishments: [
+      "**Diagnostics panel** — New section on `/internal/eval` below coverage charts: summary cards, grouped diagnostic-reason bars, quick filters, and explanatory copy for retry / browser-rendered extraction / manual review.",
+      "**Summary counts (1,415 combined rows, latest published queue)** — failed 184; successful but shallow (0–1 pages) 153; partial extraction 0; blocked / fetch-error rows 174.",
+      "**Grouped diagnostic reasons** — Inferred from row status, `pages_inspected`, fetch metadata, and warnings when available: blocked / HTTP access denied 36; timeout 6; fetch error 132; low scrape depth 153; unknown / no diagnostic metadata 10.",
+      "**Quick filters** — Links filter the table for failed, shallow, blocked, and timeout rows (`?diagnostic=` query param). Diagnostic reason bars are clickable; active filter label shows match count (e.g. “Diagnostic filter: Fetch error · 132 rows”). Clear filter resets to the full table.",
+      "**Expanded row details** — Failed rows show fetch-failure context: URL, finalUrl, `websiteFetch` status/reason, warnings, scrapeDepthDiagnostics, pages attempted/fetched/failed.",
+      "**Scrape metadata on review rows** — Review queue and publish pipeline carry `scrape_depth_diagnostics`, `extraction_warnings`, and `website_fetch_*` fields for future extractions; existing published rows use inference from status and error text.",
+      "No extraction pipeline or Fabric/canvas changes. Validation: `npm run lint`, `npm run build`, `npm run eval:diagnostics:test`, `npm run eval:ds-number-stats`, `npm run eval:snapshot -- --latest-combined`.",
     ],
   },
 ];
@@ -765,8 +782,10 @@ export default function ProgressPage() {
             inventory), combined review queues, coverage and scrape-depth metrics, batch
             processing refinements, URL deduplication, publish flow, and color/palette diagnostics;
             Stage 40 improves scrape contact signals and scrape-depth diagnostics; Stage 41 adds
-            targeted missing-contact reruns, safer combined-queue merge rules, and row-level contact
-            delta reporting; Stage 38 plans
+            targeted missing-contact reruns, safer combined-queue merge rules, `ds_number`
+            traceability, and modest contact-coverage gains; Stage 42 adds failure and low-depth
+            diagnostics on `/internal/eval` (fetch_error is the largest bucket to inspect next);
+            Stage 38 plans
             comparison/scoring against historical fields; the
             editor and guided demo remain visual test harnesses. A written
             work log lives in{" "}

@@ -28,6 +28,8 @@ assert.equal(
 assert.equal(statusFilterFromQueryParams({ status: "failed" }), "failed");
 assert.equal(parseEvalStatusParam("success"), "success");
 assert.equal(parseDiagnosticFilterParam("shallow"), "shallow");
+assert.equal(parseDiagnosticFilterParam("fetch_error"), "fetch_error");
+assert.equal(parseDiagnosticFilterParam("unknown"), "unknown");
 assert.equal(parseDiagnosticFilterParam(undefined), "all");
 
 const shallowHref = buildEvalViewerHref("/internal/eval", {

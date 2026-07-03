@@ -1,9 +1,7 @@
 import type { BrandAuditRow } from "./brandAuditRow";
 import { brandAuditSearchHaystack, matchesSearchQuery } from "./evalRowSearch";
-import {
-  rowMatchesDiagnosticFilter,
-  type DiagnosticQuickFilter,
-} from "./evalDiagnostics";
+import type { DiagnosticFilter } from "./evalDiagnostics";
+import { rowMatchesDiagnosticFilter } from "./evalDiagnostics";
 import {
   matchesFieldFilters,
   type FieldFilterId,
@@ -37,7 +35,7 @@ export type EvalRowFilterInput = {
   search: string;
   statusFilter: EvalStatusFilter;
   fieldFilters: FieldFilterId[];
-  diagnosticFilter?: DiagnosticQuickFilter | "all";
+  diagnosticFilter?: DiagnosticFilter;
 };
 
 export function filterBrandAuditRows(
@@ -144,6 +142,22 @@ export function filterUrlInventoryRows(
     }
     return true;
   });
+}
+
+export function countInventoryRowsMatchingDiagnosticFilter(
+  rows: UrlInventoryRow[],
+  filter: DiagnosticFilter,
+): number {
+  if (filter === "all") return rows.length;
+  return rows.filter((row) => {
+    if (row.review) {
+      return rowMatchesDiagnosticFilter(row.review, filter);
+    }
+    if (filter === "failed") {
+      return normalizedStatusFromInventoryRow(row) === "failed";
+    }
+    return false;
+  }).length;
 }
 
 function searchHaystackForInventoryRow(
