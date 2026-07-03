@@ -1,3 +1,4 @@
+import { syncAddressLocationFromExtracted } from "@/lib/evalLocal/contactExtractionParse";
 import { canonicalDomainFromHost } from "@/lib/evalLocal/canonicalDomain";
 import {
   colorEntriesForRow,
@@ -141,6 +142,10 @@ export function sanitizeReviewQueueRecord(
   row.extracted_phone_numbers = record.extracted_phone_numbers?.trim() ?? "";
   row.extracted_social_links = record.extracted_social_links?.trim() ?? "";
   row.extracted_addresses = record.extracted_addresses?.trim() ?? "";
+  row.address_location = record.address_location?.trim() ?? "";
+  row.address_source = record.address_source?.trim() ?? "";
+  row.address_confidence = record.address_confidence?.trim() ?? "";
+  row.address_missing_reason = record.address_missing_reason?.trim() ?? "";
   row.extracted_contact_links = record.extracted_contact_links?.trim() ?? "";
   row.extracted_products = record.extracted_products?.trim() ?? "";
   row.extracted_services = record.extracted_services?.trim() ?? "";
@@ -172,6 +177,7 @@ export function sanitizeReviewQueueRecord(
   row.palette_distinct_color_count =
     record.palette_distinct_color_count?.trim() ?? "";
   applyPaletteMetadataAliases(record as Record<string, unknown>, row);
+  syncAddressLocationFromExtracted(row);
 
   if (options.includeLogoUrls) {
     const logos = sanitizeLogoCandidatesJson(record.logo_candidate_urls ?? "");

@@ -126,6 +126,11 @@ export type AnalyzeWebsiteApiFailure = {
   suggestedBusinessName?: string;
   suggestedWebsiteDomain?: string;
   suggestedCanonicalWebsiteUrl?: string;
+  /**
+   * Integration-mapped intake rows when scrape succeeded but Claude failed.
+   * Populated by the shared design-intake pipeline adapter.
+   */
+  enrichedExtracted?: Record<ExtractedKey, ExtractedRow>;
 };
 
 export type AnalyzeWebsiteApiResponse =

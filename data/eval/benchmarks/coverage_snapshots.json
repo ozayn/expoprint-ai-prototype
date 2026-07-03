@@ -2634,6 +2634,300 @@
         }
       },
       "processed_unique_sites": 1415
+    },
+    {
+      "snapshot_id": "20260703190326253",
+      "timestamp": "2026-07-03T19:03:26.265Z",
+      "source_review_queue": "review_queue_combined_20260703190325729.csv",
+      "total_rows": 1415,
+      "successful_rows": 1231,
+      "failed_rows": 184,
+      "field_coverage": {
+        "business_name": {
+          "count": 1231,
+          "percent": 100
+        },
+        "logo": {
+          "count": 1231,
+          "percent": 100
+        },
+        "colors": {
+          "count": 1162,
+          "percent": 94
+        },
+        "email": {
+          "count": 585,
+          "percent": 48
+        },
+        "phone": {
+          "count": 748,
+          "percent": 61
+        },
+        "social_links": {
+          "count": 793,
+          "percent": 64
+        },
+        "address_location": {
+          "count": 529,
+          "percent": 43
+        },
+        "products_services": {
+          "count": 1185,
+          "percent": 96
+        },
+        "summary": {
+          "count": 1187,
+          "percent": 96
+        }
+      },
+      "scrape_depth": {
+        "unknown_or_0": {
+          "count": 184,
+          "percent": 13
+        },
+        "pages_1": {
+          "count": 153,
+          "percent": 11
+        },
+        "pages_2": {
+          "count": 26,
+          "percent": 2
+        },
+        "pages_3": {
+          "count": 47,
+          "percent": 3
+        },
+        "pages_4_5": {
+          "count": 1005,
+          "percent": 71
+        },
+        "pages_6_plus": {
+          "count": 0,
+          "percent": 0
+        }
+      },
+      "url_inventory_total": 2226,
+      "processed_unique_sites": 1527
+    },
+    {
+      "snapshot_id": "20260703191017304",
+      "timestamp": "2026-07-03T19:10:17.316Z",
+      "source_review_queue": "review_queue_combined_20260703191011542.csv",
+      "total_rows": 1415,
+      "successful_rows": 1231,
+      "failed_rows": 184,
+      "field_coverage": {
+        "business_name": {
+          "count": 1231,
+          "percent": 100
+        },
+        "logo": {
+          "count": 1231,
+          "percent": 100
+        },
+        "colors": {
+          "count": 1162,
+          "percent": 94
+        },
+        "email": {
+          "count": 585,
+          "percent": 48
+        },
+        "phone": {
+          "count": 748,
+          "percent": 61
+        },
+        "social_links": {
+          "count": 793,
+          "percent": 64
+        },
+        "address_location": {
+          "count": 694,
+          "percent": 56
+        },
+        "products_services": {
+          "count": 1185,
+          "percent": 96
+        },
+        "summary": {
+          "count": 1187,
+          "percent": 96
+        }
+      },
+      "scrape_depth": {
+        "unknown_or_0": {
+          "count": 184,
+          "percent": 13
+        },
+        "pages_1": {
+          "count": 153,
+          "percent": 11
+        },
+        "pages_2": {
+          "count": 26,
+          "percent": 2
+        },
+        "pages_3": {
+          "count": 46,
+          "percent": 3
+        },
+        "pages_4_5": {
+          "count": 1006,
+          "percent": 71
+        },
+        "pages_6_plus": {
+          "count": 0,
+          "percent": 0
+        }
+      },
+      "processed_unique_sites": 1415
+    },
+    {
+      "snapshot_id": "20260703192618030",
+      "timestamp": "2026-07-03T19:26:18.037Z",
+      "source_review_queue": "review_queue_combined_20260703192617502.csv",
+      "total_rows": 1415,
+      "successful_rows": 1231,
+      "failed_rows": 184,
+      "field_coverage": {
+        "business_name": {
+          "count": 1231,
+          "percent": 100
+        },
+        "logo": {
+          "count": 1231,
+          "percent": 100
+        },
+        "colors": {
+          "count": 1163,
+          "percent": 94
+        },
+        "email": {
+          "count": 587,
+          "percent": 48
+        },
+        "phone": {
+          "count": 752,
+          "percent": 61
+        },
+        "social_links": {
+          "count": 794,
+          "percent": 65
+        },
+        "address_location": {
+          "count": 713,
+          "percent": 58
+        },
+        "products_services": {
+          "count": 1188,
+          "percent": 97
+        },
+        "summary": {
+          "count": 1191,
+          "percent": 97
+        }
+      },
+      "scrape_depth": {
+        "unknown_or_0": {
+          "count": 184,
+          "percent": 13
+        },
+        "pages_1": {
+          "count": 153,
+          "percent": 11
+        },
+        "pages_2": {
+          "count": 26,
+          "percent": 2
+        },
+        "pages_3": {
+          "count": 46,
+          "percent": 3
+        },
+        "pages_4_5": {
+          "count": 1006,
+          "percent": 71
+        },
+        "pages_6_plus": {
+          "count": 0,
+          "percent": 0
+        }
+      },
+      "url_inventory_total": 2226,
+      "processed_unique_sites": 1527
+    },
+    {
+      "snapshot_id": "20260703192649013",
+      "timestamp": "2026-07-03T19:26:49.026Z",
+      "source_review_queue": "review_queue_combined_20260703192617576.csv",
+      "total_rows": 1415,
+      "successful_rows": 1231,
+      "failed_rows": 184,
+      "field_coverage": {
+        "business_name": {
+          "count": 1231,
+          "percent": 100
+        },
+        "logo": {
+          "count": 1231,
+          "percent": 100
+        },
+        "colors": {
+          "count": 1163,
+          "percent": 94
+        },
+        "email": {
+          "count": 587,
+          "percent": 48
+        },
+        "phone": {
+          "count": 752,
+          "percent": 61
+        },
+        "social_links": {
+          "count": 794,
+          "percent": 65
+        },
+        "address_location": {
+          "count": 713,
+          "percent": 58
+        },
+        "products_services": {
+          "count": 1188,
+          "percent": 97
+        },
+        "summary": {
+          "count": 1191,
+          "percent": 97
+        }
+      },
+      "scrape_depth": {
+        "unknown_or_0": {
+          "count": 184,
+          "percent": 13
+        },
+        "pages_1": {
+          "count": 153,
+          "percent": 11
+        },
+        "pages_2": {
+          "count": 26,
+          "percent": 2
+        },
+        "pages_3": {
+          "count": 46,
+          "percent": 3
+        },
+        "pages_4_5": {
+          "count": 1006,
+          "percent": 71
+        },
+        "pages_6_plus": {
+          "count": 0,
+          "percent": 0
+        }
+      },
+      "processed_unique_sites": 1415
     }
   ]
 }

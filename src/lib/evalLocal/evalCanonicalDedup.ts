@@ -7,9 +7,10 @@ import {
 } from "./evalProcessedMeta";
 import { normalizeStatusValue, type EvalNormalizedStatus } from "./normalizeEvalStatus";
 import {
-  hasPlausibleAddressForMerge,
-  shouldPreserveRicherContact,
-} from "./reviewRowMergeQuality";
+  hasLegacyAddressForCoverage,
+  syncAddressLocationFromExtracted,
+} from "./contactExtractionParse";
+import { shouldPreserveRicherContact } from "./reviewRowMergeQuality";
 import type { ReviewQueueRow } from "./reviewQueueTypes";
 import type { UrlCandidateRow } from "./urlCandidateTypes";
 
@@ -477,17 +478,33 @@ export function mergeBrandAuditRows(
     "extracted_emails",
     "extracted_phone_numbers",
     "extracted_addresses",
+    "address_location",
+    "address_source",
+    "address_confidence",
+    "address_missing_reason",
     "extracted_social_links",
     "extracted_contact_links",
   ];
   for (const key of fillFromOther) {
     if (key === "extracted_addresses") {
       if (
-        !hasPlausibleAddressForMerge(merged) &&
-        hasPlausibleAddressForMerge(other)
+        !hasLegacyAddressForCoverage(merged) &&
+        hasLegacyAddressForCoverage(other)
       ) {
         merged.extracted_addresses = other.extracted_addresses;
+        merged.address_location = other.address_location;
+        merged.address_source = other.address_source;
+        merged.address_confidence = other.address_confidence;
+        merged.address_missing_reason = other.address_missing_reason;
       }
+      continue;
+    }
+    if (
+      key === "address_location" ||
+      key === "address_source" ||
+      key === "address_confidence" ||
+      key === "address_missing_reason"
+    ) {
       continue;
     }
     if (!merged[key]?.trim() && other[key]?.trim()) {
@@ -496,6 +513,7 @@ export function mergeBrandAuditRows(
   }
 
   merged.duplicate_source_urls = serializeDuplicateVariants(variants);
+  syncAddressLocationFromExtracted(merged);
   return merged;
 }
 

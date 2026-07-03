@@ -42,6 +42,11 @@ import {
   normalizeContactPhoneField,
 } from "@/lib/contactFieldNormalize";
 import { filterBrandProfileSocialUrls } from "@/lib/socialPlatformDisplay";
+import { addressMissingReasonLabel } from "@/lib/addressExtraction";
+import {
+  addressMissingReasonCodesForFetch,
+  resolveAddressForExtractedRows,
+} from "@/lib/server/resolveContactAddress";
 
 const HEX_COLOR_RE = /#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})\b/gi;
 
@@ -159,6 +164,11 @@ function buildBusiness(
 function normalizeContactForApi(
   content: DesignIntakeApiContent,
   business: DesignIntakeApiBusiness,
+  addressMeta?: {
+    source?: DesignIntakeApiContent["contact"]["addressSource"];
+    confidence?: DesignIntakeApiContent["contact"]["addressConfidence"];
+    missingReason?: string;
+  },
 ): DesignIntakeApiContent {
   const socialCtx = {
     businessName: business.name,
@@ -176,6 +186,13 @@ function normalizeContactForApi(
       email: normalizeContactEmailField(content.contact.email),
       address: content.contact.address.replace(/\s+/g, " ").trim(),
       social: socialFromRows,
+      ...(addressMeta?.source ? { addressSource: addressMeta.source } : {}),
+      ...(addressMeta?.confidence
+        ? { addressConfidence: addressMeta.confidence }
+        : {}),
+      ...(addressMeta?.missingReason
+        ? { addressMissingReason: addressMeta.missingReason }
+        : {}),
     },
   };
 }
@@ -405,6 +422,18 @@ function assembleResponseParts(
     extraction,
   });
 
+  const addressFields = resolveAddressForExtractedRows(rows, extraction, websiteFetch);
+  const missingReasonCodes = addressFields.address
+    ? []
+    : addressMissingReasonCodesForFetch(
+        websiteFetch,
+        addressFields.missingReasons,
+      );
+  const missingReasonLabel =
+    missingReasonCodes.length > 0
+      ? missingReasonCodes.map((code) => addressMissingReasonLabel(code)).join("; ")
+      : undefined;
+
   const extractedColors = parseBrandColors(rowValue(rows, "brandColors"));
   const brand: DesignIntakeApiBrand = {
     colors: extractedColors,
@@ -414,7 +443,11 @@ function assembleResponseParts(
       ? { paletteSource: "extraction", paletteConfidence: "high" as const }
       : {}),
   };
-  const content = normalizeContactForApi(buildContent(rows), business);
+  const content = normalizeContactForApi(buildContent(rows), business, {
+    source: addressFields.source,
+    confidence: addressFields.confidence,
+    missingReason: missingReasonLabel,
+  });
 
   const businessNameSourceNote = resolved.inferredFromDomain
     ? "Business name inferred from domain (cautious fallback)."

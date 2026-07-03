@@ -4,19 +4,29 @@
 
 Stable integration-style endpoint for ExpoPrint’s downstream systems. The existing **`POST /api/analyze-website`** route remains for the editor (`/`) and guided demo (`/demo`) as **visual consumers and test harnesses**; this contract is normalized for machine consumption.
 
-Both routes call the **same server pipeline** (`runClaudeWebsiteAnalyze` in `src/lib/server/claudeWebsiteAnalyze.ts`), which runs bounded multi-page scraping (`extractWebsiteContent`), logo candidate ranking, typography extraction, and optional Claude interpretation. Only the **response shape** differs: integration JSON here vs. UI-oriented `extracted` rows on `/api/analyze-website`.
+Both routes call the **same canonical pipeline** (`runDesignIntakeExtract` in `src/lib/runDesignIntakeExtract.ts`), which runs bounded multi-page scraping (`extractWebsiteContent`), logo candidate ranking, typography extraction, optional Claude interpretation, integration normalization, and logo-derived palette fallback. **Extraction is centralized; API routes and UI pages adapt the same canonical result** — only the response shape differs at the route edge.
 
 **Status:** First stable contract — **not** production-final. Human review is still required. No raw HTML or full scraped text is returned.
 
 ## Shared extraction pipeline
 
-| Stage | Module | Used by both routes? |
-|-------|--------|----------------------|
-| Multi-page scrape, logo URLs, typography from HTML/CSS | `src/lib/server/extractWebsiteContent.ts` | Yes |
-| Logo rank/filter for UI list | `src/lib/logoCandidateRanking.ts`, `prepareLogoCandidatesForUi.ts` | Yes (in scrape) |
-| Claude structured fields | `src/lib/server/claudeWebsiteAnalyze.ts` | Yes |
-| Integration JSON (`business`, `brand`, `content`, …) | `src/lib/buildDesignIntakeApiResponse.ts` | **`/api/design-intake/extract` only** |
-| UI intake merge | `src/lib/analyzeWebsiteSuggestions.ts` (client) | **`/api/analyze-website` only** |
+| Stage | Module | Role |
+|-------|--------|------|
+| Canonical entry | `src/lib/runDesignIntakeExtract.ts` | Scrape + Claude + integration JSON + logo palette fallback |
+| Multi-page scrape | `src/lib/server/extractWebsiteContent.ts` | Logo candidates, typography, contact scrape signals, scrape-depth diagnostics |
+| Claude interpretation | `src/lib/server/claudeWebsiteAnalyze.ts` | Structured field rows from bounded page context |
+| Integration JSON | `src/lib/buildDesignIntakeApiResponse.ts` | `business`, `brand`, `content`, `designIntake`, `metadata` |
+| UI adapter | `src/lib/mapDesignIntakeToAnalyzeWebsite.ts` | Maps canonical pipeline → editor `/api/analyze-website` JSON |
+| Intake mapping | `src/lib/canonicalExtractionIntake.ts` | Shared logo/contact/color row mapping for `/api-test` and analyze partial failures |
+
+| Consumer | Entry | Pipeline | Client / output adapter |
+|----------|-------|----------|-------------------------|
+| `POST /api/design-intake/extract` | extract route | `runDesignIntakeExtract` | returns integration JSON as-is |
+| `POST /api/analyze-website` | analyze route | `runDesignIntakeExtract` | `mapDesignIntakePipelineToAnalyzeWebsite` |
+| `/`, `/demo` | editor UI | `POST /api/analyze-website` | `processAnalyzeWebsiteApiResponse` → `createDesignSpecFromIntake` |
+| `/api-test` | integration tester | `POST /api/design-intake/extract` | `mapExtractApiResponseToIntake` → `resolveCanvasLogo` → `createDesignSpecFromIntake` |
+| `npm run eval:extract` / `eval:extract-and-review` | eval CLI | in-process `runDesignIntakeExtract` (or HTTP extract) | `historicalReviewQueue` flattens JSON to CSV |
+| `npm run api:evaluate` | fixture script | HTTP `POST /api/design-intake/extract` | assertion checks only |
 
 **Test surfaces**
 

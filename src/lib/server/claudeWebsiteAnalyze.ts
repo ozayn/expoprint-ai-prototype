@@ -1,17 +1,14 @@
 /**
- * Single extraction pipeline used by both API routes:
+ * Single extraction pipeline used by all HTTP routes and eval batches:
  *
- * - `POST /api/analyze-website` — UI-oriented `extracted` rows for `/` and `/demo`
- * - `POST /api/design-intake/extract` — normalized integration JSON via `buildDesignIntakeExtractResponse`
+ * - `runDesignIntakeExtract` — canonical entry (scrape + Claude + integration JSON + logo palette fallback)
+ * - `POST /api/design-intake/extract` — returns integration `response` as-is
+ * - `POST /api/analyze-website` — maps via `mapDesignIntakePipelineToAnalyzeWebsite`
+ * - `/`, `/demo`, `/api-test` — client adapters only (no second scrape)
  *
- * Stages (same for every caller):
- * 1. `extractWebsiteContent` — multi-page scrape, logo candidates (rank/filter), typography signals
+ * Stages inside `runClaudeWebsiteAnalyze`:
+ * 1. `extractWebsiteContent` — multi-page scrape, logo candidates (rank/filter), typography, contact scrape signals
  * 2. Optional Claude structured extraction from bounded page context
- * 3. Route-specific response mapping only (no second scrape or Claude pass)
- *
- * Downstream cleanup (business name, quality/warnings, services/products lists) runs in
- * `buildDesignIntakeExtractResponse` for the integration route; the UI route returns Claude rows
- * and merges them client-side via `analyzeWebsiteSuggestions`.
  */
 import Anthropic from "@anthropic-ai/sdk";
 import type { WebsiteFetchMeta } from "@/lib/analyzeWebsiteResponse";

@@ -78,6 +78,14 @@ async function main(): Promise<void> {
     `  Match filter (${missingContactFilterLabel(filter)}): ${matchingSuccessful.length.toLocaleString()} successful rows`,
   );
 
+  if (matchingSuccessful.length > 0 && filter.fields.length === 1 && filter.fields[0] === "address") {
+    console.log("  Example URLs missing plausible address:");
+    for (const row of matchingSuccessful.slice(0, 5)) {
+      const url = row.normalized_url?.trim() || row.domain?.trim();
+      if (url) console.log(`    - ${url}`);
+    }
+  }
+
   const { candidates } = loadUrlCandidatesFromCsv(inputPath);
   const processedStatusIndex = loadProcessedStatusIndexFromReviewQueues();
   const processedReviewIndex = loadProcessedReviewIndexFromReviewQueues();

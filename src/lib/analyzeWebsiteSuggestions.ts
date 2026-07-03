@@ -1,4 +1,5 @@
 import type { LogoCandidate } from "./analyzeWebsiteResponse";
+import { normalizeLogoCandidateList } from "@/lib/canonicalExtractionIntake";
 import {
   isNewAnalyzedWebsite,
   normalizeDomainForComparison,
@@ -16,7 +17,7 @@ import {
 
 /**
  * Intake merge helpers after `POST /api/analyze-website` — used by `/` and `/demo`.
- * Analyze responses come from the same `runClaudeWebsiteAnalyze` pipeline as `/api/design-intake/extract`.
+ * Analyze responses are adapted from the shared `runDesignIntakeExtract` pipeline.
  */
 
 /** True when Analyze may replace the main business name field with Claude output. */
@@ -189,65 +190,7 @@ export function readLogoCandidatesFromAnalyzePayload(
   const wf = rec.websiteFetch;
   if (!wf || typeof wf !== "object" || Array.isArray(wf)) return [];
   const list = (wf as Record<string, unknown>).logoCandidatesList;
-  if (!Array.isArray(list)) return [];
-
-  const out: LogoCandidate[] = [];
-  for (const item of list) {
-    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
-    const o = item as Record<string, unknown>;
-    const url = typeof o.url === "string" ? o.url.trim() : "";
-    if (!url) continue;
-    if (!/^https?:\/\//i.test(url)) continue;
-    const sourceRaw = typeof o.source === "string" ? o.source : "unknown";
-    const allowed = new Set([
-      "icon",
-      "apple-touch-icon",
-      "og:image",
-      "img-logo",
-      "header-image",
-      "unknown",
-    ]);
-    const source = (allowed.has(sourceRaw) ? sourceRaw : "unknown") as LogoCandidate["source"];
-    const alt =
-      typeof o.alt === "string" && o.alt.trim() ? o.alt.trim().slice(0, 120) : undefined;
-    const width =
-      typeof o.width === "number" && Number.isFinite(o.width) && o.width > 0
-        ? Math.round(o.width)
-        : undefined;
-    const height =
-      typeof o.height === "number" && Number.isFinite(o.height) && o.height > 0
-        ? Math.round(o.height)
-        : undefined;
-    const score =
-      typeof o.score === "number" && Number.isFinite(o.score)
-        ? Math.round(o.score)
-        : undefined;
-    const transparencyRaw =
-      typeof o.transparency === "string" ? o.transparency : "";
-    const transparency =
-      transparencyRaw === "likely_transparent" ||
-      transparencyRaw === "likely_opaque" ||
-      transparencyRaw === "unknown"
-        ? transparencyRaw
-        : undefined;
-    const reason =
-      typeof o.reason === "string" && o.reason.trim()
-        ? o.reason.trim().slice(0, 160)
-        : undefined;
-    out.push({
-      url,
-      source,
-      ...(alt ? { alt } : {}),
-      ...(width ? { width } : {}),
-      ...(height ? { height } : {}),
-      ...(score !== undefined ? { score } : {}),
-      ...(transparency ? { transparency } : {}),
-      ...(reason ? { reason } : {}),
-    });
-    if (out.length >= 6) break;
-  }
-  out.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
-  return out;
+  return normalizeLogoCandidateList(list);
 }
 
 function typographyFromMeta(meta: WebsiteTypographyMeta): TypographySignals {
@@ -339,12 +282,15 @@ export function applyPartialScrapeAnalyzeToIntake(
   rec: Record<string, unknown>,
   submittedWebsiteUrl: string,
 ): { next: DesignIntakeState; businessNameNote: string } {
-  const extractedMerge: ExtractedMerge = websiteChangedForSubmission(
-    prev,
-    submittedWebsiteUrl,
-  )
-    ? { mode: "clear" }
-    : { mode: "keep" };
+  const enriched = rec.enrichedExtracted;
+  const extractedMerge: ExtractedMerge =
+    enriched &&
+    typeof enriched === "object" &&
+    !Array.isArray(enriched)
+      ? { mode: "replace", extracted: enriched as DesignIntakeState["extracted"] }
+      : websiteChangedForSubmission(prev, submittedWebsiteUrl)
+        ? { mode: "clear" }
+        : { mode: "keep" };
   return mergeAnalyzeIntoIntake(
     prev,
     rec,

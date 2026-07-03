@@ -28,8 +28,14 @@ import { normalizeEmail, normalizePhoneDisplay } from "@/lib/contactFieldNormali
 import { isStaticFetchBlocked } from "@/lib/websiteFetchBlocked";
 import { filterBrandProfileSocialUrls } from "@/lib/socialPlatformDisplay";
 import {
+  dedupeAddressStrings,
+  detectUsAddressesInText,
+  pageTypeToAddressSource,
+} from "@/lib/addressExtraction";
+import {
   extractStructuredContactFromHtml,
   mergeStructuredContacts,
+  pageLooksContactFormOnly,
   type ScrapedStructuredContact,
 } from "@/lib/server/scrapeContactSignals";
 
@@ -94,6 +100,7 @@ export type ScrapedPageSummary = {
   structuredEmails: string[];
   structuredPhones: string[];
   structuredAddresses: string[];
+  structuredAddressCandidates?: import("@/lib/addressExtraction").ExtractedAddressCandidate[];
   /** Footer / contentinfo text sample when present. */
   footerTextSample: string;
   /** Social hrefs before brand-profile filter. */
@@ -603,13 +610,38 @@ async function parseHtmlToPageSummary(
   const visibleTextSample = rawText.slice(0, visibleCap);
 
   let pageType = pageTypeHint;
-  if (!pageType || pageType === "other") {
-    try {
-      pageType = classifyPageType(new URL(sourceUrl).pathname);
-    } catch {
-      pageType = "other";
-    }
+  let urlPath = "";
+  try {
+    urlPath = new URL(sourceUrl).pathname;
+  } catch {
+    urlPath = "";
   }
+  if (!pageType || pageType === "other") {
+    pageType = urlPath ? classifyPageType(urlPath) : "other";
+  }
+
+  const visibleAddresses = detectUsAddressesInText(
+    visibleTextSample,
+    pageTypeToAddressSource(pageType, urlPath),
+    {
+      hasLocationContext:
+        pageType === "contact" ||
+        pageType === "about" ||
+        /locations?/.test(urlPath),
+    },
+  );
+  const addressSeen = new Set(
+    structuredFromHtml.addressCandidates.map((c) => c.address.toLowerCase()),
+  );
+  for (const candidate of visibleAddresses) {
+    const key = candidate.address.toLowerCase();
+    if (addressSeen.has(key)) continue;
+    addressSeen.add(key);
+    structuredFromHtml.addressCandidates.push(candidate);
+  }
+  structuredFromHtml.addresses = dedupeAddressStrings(
+    structuredFromHtml.addressCandidates.map((c) => c.address),
+  ).slice(0, 8);
 
   const typographyBase = extractTypographyFromHtml(html);
   const typography = await enrichTypographyWithSameOriginCss(
@@ -637,6 +669,7 @@ async function parseHtmlToPageSummary(
     structuredEmails: structuredFromHtml.emails,
     structuredPhones: structuredFromHtml.phones,
     structuredAddresses: structuredFromHtml.addresses,
+    structuredAddressCandidates: structuredFromHtml.addressCandidates,
     footerTextSample: structuredFromHtml.footerTextSample,
     visibleTextSample,
     typography,
@@ -751,6 +784,7 @@ function mergePageLists(
       emails: p.structuredEmails,
       phones: p.structuredPhones,
       addresses: p.structuredAddresses,
+      addressCandidates: p.structuredAddressCandidates ?? [],
       footerTextSample: p.footerTextSample,
     });
   }
@@ -842,6 +876,8 @@ function buildScrapeDepthDiagnostics(params: {
   rankedLinksCount: number;
   picks: RankedLink[];
   pageTypesFound: Set<string>;
+  addressCandidatesFound?: number;
+  hadContactFormOnly?: boolean;
 }): string[] {
   const codes: string[] = [];
   if (params.reason === "timeout") codes.push("timeout");
@@ -853,10 +889,17 @@ function buildScrapeDepthDiagnostics(params: {
   const hasContact =
     params.pageTypesFound.has("contact") ||
     params.picks.some((p) => p.pageType === "contact");
-  if (!hasContact && params.rankedLinksCount > 0) {
+  const hasLocation = params.picks.some((p) =>
+    /locations?/.test(p.url),
+  );
+  if (!hasContact && !hasLocation && params.rankedLinksCount > 0) {
     codes.push("no_contact_pages_found");
   }
   if (params.pagesFetched <= 1) codes.push("scrape_depth_low");
+  if (params.hadContactFormOnly) codes.push("contact_form_only");
+  if ((params.addressCandidatesFound ?? 0) === 0 && params.pagesFetched >= 1) {
+    codes.push("no_address_visible");
+  }
   return codes;
 }
 
@@ -873,6 +916,7 @@ function buildFlatExtraction(
         emails: p.structuredEmails,
         phones: p.structuredPhones,
         addresses: p.structuredAddresses,
+        addressCandidates: p.structuredAddressCandidates ?? [],
         footerTextSample: p.footerTextSample,
       })),
     );
@@ -1019,6 +1063,10 @@ export async function extractWebsiteContent(
       rankedLinksCount: ranked.length,
       picks,
       pageTypesFound,
+      addressCandidatesFound: merged.structuredContact.addressCandidates.length,
+      hadContactFormOnly: pageLooksContactFormOnly(
+        merged.structuredContact.footerTextSample,
+      ),
     });
 
     const logoCandidatesList = await prepareLogoCandidatesForUi(
@@ -1170,7 +1218,13 @@ export function formatWebsiteContextForClaude(
     lines.push(`Structured phones (JSON-LD / tel): ${structured.phones.join(" | ")}`);
   }
   if (structured.addresses.length) {
-    lines.push(`Structured addresses (JSON-LD): ${structured.addresses.join(" | ")}`);
+    lines.push(`Structured addresses (JSON-LD / footer / page text): ${structured.addresses.join(" | ")}`);
+  }
+  if (structured.addressCandidates?.length) {
+    const labeled = structured.addressCandidates
+      .slice(0, 4)
+      .map((c) => `${c.address} [${c.source}/${c.confidence}]`);
+    lines.push(`Address candidates (validated): ${labeled.join(" | ")}`);
   }
   if (structured.footerTextSample.trim()) {
     lines.push(

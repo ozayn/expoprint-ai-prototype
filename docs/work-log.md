@@ -390,6 +390,30 @@ npm run eval:snapshot -- --latest-combined
 
 ---
 
+## 2026-07-03 (continued)
+
+**Extraction pipeline consolidation (Stage 43)**  
+Centralized website extraction so editor pages, integration API, API tester, and eval batches share one canonical server pipeline instead of parallel scrape/Claude/color/contact paths.
+
+- **Canonical entry** — `runDesignIntakeExtract` (scrape + Claude + integration JSON + logo palette fallback) is the single server function for extraction.
+- **Route adapters at the edge** — `POST /api/design-intake/extract` returns integration JSON as-is; `POST /api/analyze-website` maps via `mapDesignIntakePipelineToAnalyzeWebsite`; eval batches call in-process or HTTP extract.
+- **Shared intake mapping** — `canonicalExtractionIntake.ts` unifies logo candidates, colors, typography, contact/social, and partial-failure `enrichedExtracted` rows for `/api-test` and editor analyze responses.
+- **Frontend consistency** — `/` and `/demo` share `processAnalyzeWebsiteApiResponse` → `createDesignSpecFromIntake`; `/api-test` uses `mapExtractApiResponseToIntake` → `resolveCanvasLogo` (preview JSON) → `FabricPreviewCanvas` → `createDesignSpecFromIntake`.
+- **Docs** — `docs/design-intake-api.md` documents the shared pipeline table and consumer map.
+
+Validation:
+
+```bash
+npm run lint
+npm run build
+npm run eval:canonical-extraction:test
+npm run eval:extraction-consumers:test
+npm run api:evaluate
+npm run eval:ds-number-stats
+```
+
+---
+
 ## Later (planned)
 
 Stages 9–12 on `/progress`: see `/progress` for the live list. Stages 13–36 cover guided `/demo`, style-guide colors, multi-page extraction, logo candidate review, proxied logo rendering, Vercel on `main`, typography signals, Phase 1 extract API, API docs/test tooling, canvas bullet layout, fixture evaluation, reliability metadata, large-site partial extraction, stale URL intake reset, logo contain-fit and roles, social footer/export polish, expanded fixtures, blocked-site warnings, canvas social display filtering, export filename polish, logo classification and role-aware sizing, contextual color fallbacks, and evaluation checks for logo regressions. **Stage 37** — historical Metabase CSV eval (URL candidates + limited extraction, partner-data git guards). **Stage 39** — visual brand-audit viewers on `/internal/eval`, URL inventory, combined review queues, coverage metrics, palette extraction improvements (logo fallback with perceptual merge, 79% colors coverage on 191 processed sites), URL deduplication, publish flow, and batch-selection refinements. **Stage 40** — scrape contact signals and scrape-depth diagnostics. **Stage 41** — targeted missing-contact reruns, safer combined-queue merge, `ds_number` traceability, `eval:count-missing-contact`, `eval:contact-delta`, `eval:ds-number-stats`; contact coverage on successful rows now ~47% email / 61% phone / 64% social / 56% address (latest snapshot). **Stage 42** — failure and low-depth diagnostics panel on `/internal/eval`; `fetch_error` (132 rows) is the largest bucket to inspect next. **Stage 38 (planned)** — compare/score extraction vs historical fields. Not production-final. Future: versioned API, auth, browser-rendered extraction (Stage 26), production-ready brief workflow, AI-generated DesignSpec, full template system.

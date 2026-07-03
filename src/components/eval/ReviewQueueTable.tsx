@@ -563,6 +563,25 @@ export function ExpandedRowDetails({
                   </dd>
                 </div>
               ) : null}
+              {row.address_source?.trim() || row.address_confidence?.trim() ? (
+                <div>
+                  <dt className="text-[11px] text-zinc-400">address metadata</dt>
+                  <dd className="mt-1 space-y-1 text-sm text-zinc-700">
+                    {row.address_source?.trim() ? (
+                      <span className="block">source: {row.address_source}</span>
+                    ) : null}
+                    {row.address_confidence?.trim() ? (
+                      <span className="block">confidence: {row.address_confidence}</span>
+                    ) : null}
+                  </dd>
+                </div>
+              ) : null}
+              {!addresses.length && row.address_missing_reason?.trim() ? (
+                <div>
+                  <dt className="text-[11px] text-zinc-400">address missing reason</dt>
+                  <dd className="mt-1 text-sm text-zinc-600">{row.address_missing_reason}</dd>
+                </div>
+              ) : null}
               {contactLinks.length > 0 ? (
                 <div>
                   <dt className="text-[11px] text-zinc-400">contact links</dt>

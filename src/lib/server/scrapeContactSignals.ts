@@ -1,6 +1,13 @@
 import { load, type CheerioAPI } from "cheerio";
 import {
-  dedupeAddresses,
+  dedupeAddressStrings,
+  detectUsAddressesInText,
+  mergeAddressCandidates,
+  pageTypeToAddressSource,
+  type ExtractedAddressCandidate,
+  visitJsonLdForAddresses,
+} from "@/lib/addressExtraction";
+import {
   dedupeEmails,
   dedupePhones,
   normalizeEmail,
@@ -11,6 +18,7 @@ export type ScrapedStructuredContact = {
   emails: string[];
   phones: string[];
   addresses: string[];
+  addressCandidates: ExtractedAddressCandidate[];
   footerTextSample: string;
 };
 
@@ -18,6 +26,10 @@ const JSON_LD_BUSINESS_TYPE_RE =
   /Organization|LocalBusiness|Store|Corporation|ProfessionalService|MedicalBusiness|FinancialService|EducationalOrganization|SportsOrganization|GovernmentOrganization/i;
 
 const FOOTER_TEXT_CAP = 2_000;
+const LOCATION_CONTEXT_RE =
+  /\b(visit us|find us|our office|headquarters|hq|location|locations|address|mailing address|corporate office|showroom|store hours)\b/i;
+const CONTACT_FORM_RE =
+  /\b(contact form|send us a message|get in touch|request a quote|schedule a call)\b/i;
 
 function pushEmail(collector: string[], raw: unknown): void {
   if (typeof raw !== "string") return;
@@ -36,26 +48,14 @@ function phoneDigitsOk(display: string): boolean {
   return digits.length >= 7;
 }
 
-function formatPostalAddress(addr: Record<string, unknown>): string | null {
-  const parts = [
-    addr.streetAddress,
-    addr.addressLocality,
-    addr.addressRegion,
-    addr.postalCode,
-    addr.addressCountry,
-  ]
-    .filter((v) => typeof v === "string" && v.trim())
-    .map((v) => (v as string).trim());
-  if (parts.length < 2) return null;
-  const joined = parts.join(", ");
-  if (joined.length < 12 || joined.length > 240) return null;
-  return joined;
-}
-
-function visitJsonLdContact(node: unknown, collector: ScrapedStructuredContact): void {
+function visitJsonLdContact(
+  node: unknown,
+  collector: ScrapedStructuredContact,
+  addressSeen: Set<string>,
+): void {
   if (node === null || node === undefined) return;
   if (Array.isArray(node)) {
-    for (const item of node) visitJsonLdContact(item, collector);
+    for (const item of node) visitJsonLdContact(item, collector, addressSeen);
     return;
   }
   if (typeof node !== "object") return;
@@ -79,13 +79,6 @@ function visitJsonLdContact(node: unknown, collector: ScrapedStructuredContact):
   if (isBusiness) {
     pushEmail(collector.emails, o.email);
     pushPhone(collector.phones, o.telephone);
-    if (typeof o.address === "string") {
-      const t = o.address.trim();
-      if (t.length >= 12 && t.length <= 240) collector.addresses.push(t);
-    } else if (o.address && typeof o.address === "object" && !Array.isArray(o.address)) {
-      const formatted = formatPostalAddress(o.address as Record<string, unknown>);
-      if (formatted) collector.addresses.push(formatted);
-    }
     const contactPoint = o.contactPoint;
     if (contactPoint) {
       const points = Array.isArray(contactPoint) ? contactPoint : [contactPoint];
@@ -99,7 +92,7 @@ function visitJsonLdContact(node: unknown, collector: ScrapedStructuredContact):
   }
 
   for (const v of Object.values(o)) {
-    visitJsonLdContact(v, collector);
+    visitJsonLdContact(v, collector, addressSeen);
   }
 }
 
@@ -114,32 +107,88 @@ export function extractFooterTextSample($: CheerioAPI): string {
   return merged.slice(0, FOOTER_TEXT_CAP);
 }
 
-export function extractStructuredContactFromHtml(html: string): ScrapedStructuredContact {
+export type ExtractStructuredContactOptions = {
+  pageType?: string;
+  urlPath?: string;
+  visibleTextSample?: string;
+};
+
+export function extractStructuredContactFromHtml(
+  html: string,
+  options: ExtractStructuredContactOptions = {},
+): ScrapedStructuredContact {
   const $ = load(html);
+  const footerTextSample = extractFooterTextSample($);
   const collector: ScrapedStructuredContact = {
     emails: [],
     phones: [],
     addresses: [],
-    footerTextSample: extractFooterTextSample($),
+    addressCandidates: [],
+    footerTextSample,
   };
+  const addressSeen = new Set<string>();
 
   $("script[type='application/ld+json'], script[type=\"application/ld+json\"]").each(
     (_, el) => {
       const raw = $(el).html()?.trim();
       if (!raw) return;
       try {
-        visitJsonLdContact(JSON.parse(raw), collector);
+        const parsed = JSON.parse(raw);
+        visitJsonLdContact(parsed, collector, addressSeen);
+        visitJsonLdForAddresses(parsed, collector.addressCandidates, addressSeen);
       } catch {
         /* ignore invalid JSON-LD */
       }
     },
   );
 
+  const textSource = pageTypeToAddressSource(options.pageType, options.urlPath);
+  const hasLocationContext =
+    textSource === "contact_page" ||
+    textSource === "location_page" ||
+    textSource === "about_page" ||
+    LOCATION_CONTEXT_RE.test(footerTextSample) ||
+    LOCATION_CONTEXT_RE.test(options.visibleTextSample ?? "");
+
+  if (footerTextSample.trim()) {
+    for (const candidate of detectUsAddressesInText(footerTextSample, "footer", {
+      hasLocationContext: true,
+    })) {
+      const key = candidate.address.toLowerCase();
+      if (!addressSeen.has(key)) {
+        addressSeen.add(key);
+        collector.addressCandidates.push(candidate);
+      }
+    }
+  }
+
+  if (options.visibleTextSample?.trim()) {
+    for (const candidate of detectUsAddressesInText(
+      options.visibleTextSample,
+      textSource,
+      { hasLocationContext },
+    )) {
+      const key = candidate.address.toLowerCase();
+      if (!addressSeen.has(key)) {
+        addressSeen.add(key);
+        collector.addressCandidates.push(candidate);
+      }
+    }
+  }
+
   collector.emails = dedupeEmails(collector.emails).slice(0, 16);
   collector.phones = dedupePhones(collector.phones).slice(0, 16);
-  collector.addresses = dedupeAddresses(collector.addresses).slice(0, 8);
+  collector.addresses = dedupeAddressStrings(
+    collector.addressCandidates.map((c) => c.address),
+  ).slice(0, 8);
 
   return collector;
+}
+
+export function pageLooksContactFormOnly(text: string): boolean {
+  const sample = text.replace(/\s+/g, " ").trim().toLowerCase();
+  if (!sample) return false;
+  return CONTACT_FORM_RE.test(sample) && !LOCATION_CONTEXT_RE.test(sample);
 }
 
 export function mergeStructuredContacts(
@@ -147,20 +196,25 @@ export function mergeStructuredContacts(
 ): ScrapedStructuredContact {
   const emails: string[] = [];
   const phones: string[] = [];
-  const addresses: string[] = [];
+  const addressCandidates: ExtractedAddressCandidate[] = [];
   const footerParts: string[] = [];
 
   for (const p of pages) {
     emails.push(...p.emails);
     phones.push(...p.phones);
-    addresses.push(...p.addresses);
+    addressCandidates.push(...p.addressCandidates);
     if (p.footerTextSample.trim()) footerParts.push(p.footerTextSample.trim());
   }
 
+  const mergedCandidates = mergeAddressCandidates(addressCandidates);
   return {
     emails: dedupeEmails(emails).slice(0, 16),
     phones: dedupePhones(phones).slice(0, 16),
-    addresses: dedupeAddresses(addresses).slice(0, 8),
+    addresses: dedupeAddressStrings(mergedCandidates.map((c) => c.address)).slice(
+      0,
+      8,
+    ),
+    addressCandidates: mergedCandidates.slice(0, 12),
     footerTextSample: footerParts.join(" · ").slice(0, FOOTER_TEXT_CAP),
   };
 }

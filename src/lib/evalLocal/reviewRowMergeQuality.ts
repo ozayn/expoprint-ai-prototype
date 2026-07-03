@@ -1,6 +1,7 @@
+import { isPlausiblePhysicalAddress as isPlausiblePhysicalAddressCore } from "@/lib/addressExtraction";
 import { colorEntriesForRow } from "./brandExtractionParse";
 import type { BrandAuditRow } from "./brandAuditRow";
-import { addressesForRow } from "./contactExtractionParse";
+import { addressesForRow, hasLegacyAddressForCoverage } from "./contactExtractionParse";
 import { hasOfferingsForRow } from "./offeringsExtractionParse";
 import {
   hasColors,
@@ -11,28 +12,11 @@ import {
   hasSummary,
 } from "./fieldCoverageHelpers";
 
-const SOCIAL_HOST_RE =
-  /facebook\.com|instagram\.com|twitter\.com|x\.com|linkedin\.com|youtube\.com|tiktok\.com/i;
-const ADDRESS_NOISE_RE =
-  /social handle|uploaded assets|graphic provided/i;
-const STREET_RE =
-  /\b(street|st\.?|avenue|ave\.?|road|rd\.?|blvd|boulevard|suite|ste\.?|drive|dr\.?|lane|ln\.?|way|parkway|pkwy)\b/i;
-const STATE_ZIP_RE = /\b[A-Z]{2}\s+\d{5}(?:-\d{4})?\b/;
-
 /**
  * For merge decisions only — filters scraped noise and social URLs miscast as addresses.
  */
 export function isPlausiblePhysicalAddress(value: string): boolean {
-  const trimmed = value.trim();
-  if (!trimmed) return false;
-  const lower = trimmed.toLowerCase();
-  if (SOCIAL_HOST_RE.test(lower)) return false;
-  if (ADDRESS_NOISE_RE.test(lower)) return false;
-  if (lower.startsWith("http://") || lower.startsWith("https://")) return false;
-  if (/\d{2,}/.test(trimmed)) return true;
-  if (STREET_RE.test(trimmed)) return true;
-  if (STATE_ZIP_RE.test(trimmed)) return true;
-  return trimmed.length >= 14;
+  return isPlausiblePhysicalAddressCore(value);
 }
 
 export function hasPlausibleAddressForMerge(row: BrandAuditRow): boolean {
@@ -41,11 +25,16 @@ export function hasPlausibleAddressForMerge(row: BrandAuditRow): boolean {
   );
 }
 
+/** Lenient address presence for coverage preservation during combine. */
+export function hasAddressForCoverageMerge(row: BrandAuditRow): boolean {
+  return hasLegacyAddressForCoverage(row);
+}
+
 export function contactCompletenessForMerge(row: BrandAuditRow): number {
   let score = 0;
   if (hasEmail(row)) score += 1;
   if (hasPhone(row)) score += 1;
-  if (hasPlausibleAddressForMerge(row)) score += 1;
+  if (hasLegacyAddressForCoverage(row)) score += 1;
   if (hasSocialLinks(row)) score += 1;
   return score;
 }

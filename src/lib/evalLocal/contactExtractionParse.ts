@@ -1,3 +1,8 @@
+import {
+  isLegacyCountableAddress,
+  isPlausiblePhysicalAddress,
+  isRejectedAddressNoise,
+} from "@/lib/addressExtraction";
 import { safeHttpHref } from "./evalRowUrl";
 import type { ReviewQueueRow } from "./reviewQueueTypes";
 
@@ -143,10 +148,10 @@ function isSocialUrl(url: string): boolean {
   );
 }
 
-function pushUniqueString(list: string[], seen: Set<string>, value: unknown): void {
+function pushAddress(list: string[], seen: Set<string>, value: unknown): void {
   if (typeof value !== "string") return;
   const t = value.replace(/\s+/g, " ").trim();
-  if (!t) return;
+  if (!t || !isPlausiblePhysicalAddress(t)) return;
   const key = t.toLowerCase();
   if (seen.has(key)) return;
   seen.add(key);
@@ -263,8 +268,10 @@ function walkContactValue(
     if (url) {
       if (isSocialUrl(url)) pushSocial(social, socialSeen, url);
       else pushContactLink(links, linkSeen, url, keyHint);
+    } else if (keyHint?.toLowerCase().includes("address") || keyHint?.toLowerCase().includes("location")) {
+      pushAddress(addresses, addressSeen, t);
     } else if (t.length > 8) {
-      pushUniqueString(addresses, addressSeen, t);
+      pushAddress(addresses, addressSeen, t);
     }
     return;
   }
@@ -393,6 +400,9 @@ export function collectContactFromExpo(expo: unknown): {
   social: ParsedSocialLink[];
   addresses: string[];
   contactLinks: ParsedContactLink[];
+  addressSource: string;
+  addressConfidence: string;
+  addressMissingReason: string;
 } {
   const emails: string[] = [];
   const emailSeen = new Set<string>();
@@ -404,14 +414,45 @@ export function collectContactFromExpo(expo: unknown): {
   const addressSeen = new Set<string>();
   const contactLinks: ParsedContactLink[] = [];
   const linkSeen = new Set<string>();
+  let addressSource = "";
+  let addressConfidence = "";
+  let addressMissingReason = "";
 
   if (!expo || typeof expo !== "object") {
-    return { emails, phones, social, addresses, contactLinks };
+    return {
+      emails,
+      phones,
+      social,
+      addresses,
+      contactLinks,
+      addressSource,
+      addressConfidence,
+      addressMissingReason,
+    };
   }
 
   const root = expo as Record<string, unknown>;
   const content = root.content as Record<string, unknown> | undefined;
   const business = root.business as Record<string, unknown> | undefined;
+  const contactObj =
+    content?.contact && typeof content.contact === "object"
+      ? (content.contact as Record<string, unknown>)
+      : undefined;
+
+  if (contactObj) {
+    if (typeof contactObj.addressSource === "string") {
+      addressSource = contactObj.addressSource.trim();
+    }
+    if (typeof contactObj.addressConfidence === "string") {
+      addressConfidence = contactObj.addressConfidence.trim();
+    }
+    if (typeof contactObj.addressMissingReason === "string") {
+      addressMissingReason = contactObj.addressMissingReason.trim();
+    }
+    if (typeof contactObj.address === "string") {
+      pushAddress(addresses, addressSeen, contactObj.address);
+    }
+  }
 
   if (content?.contact) {
     walkContactValue(
@@ -558,6 +599,9 @@ export function collectContactFromExpo(expo: unknown): {
     social: social.slice(0, 12),
     addresses: addresses.slice(0, 4),
     contactLinks: contactLinks.slice(0, 8),
+    addressSource,
+    addressConfidence,
+    addressMissingReason,
   };
 }
 
@@ -569,6 +613,10 @@ export function contactFieldsFromCollected(
   | "extracted_phone_numbers"
   | "extracted_social_links"
   | "extracted_addresses"
+  | "address_location"
+  | "address_source"
+  | "address_confidence"
+  | "address_missing_reason"
   | "extracted_contact_links"
 > {
   return {
@@ -580,6 +628,10 @@ export function contactFieldsFromCollected(
       collected.social.length > 0 ? JSON.stringify(collected.social) : "",
     extracted_addresses:
       collected.addresses.length > 0 ? JSON.stringify(collected.addresses) : "",
+    address_location: collected.addresses[0] ?? "",
+    address_source: collected.addressSource,
+    address_confidence: collected.addressConfidence,
+    address_missing_reason: collected.addressMissingReason,
     extracted_contact_links:
       collected.contactLinks.length > 0
         ? JSON.stringify(collected.contactLinks)
@@ -603,8 +655,39 @@ export function socialLinksForRow(row: ReviewQueueRow): ParsedSocialLink[] {
   return parseSocialLinksJson(row.extracted_social_links ?? "");
 }
 
+export function legacyAddressesForRow(row: ReviewQueueRow): string[] {
+  return parseJsonStringList(row.extracted_addresses ?? "").filter((address) =>
+    isLegacyCountableAddress(address),
+  );
+}
+
+/** Coverage / snapshot counting — lenient on legacy extracted_addresses, rejects obvious noise only. */
+export function hasLegacyAddressForCoverage(row: ReviewQueueRow): boolean {
+  const primary = row.address_location?.trim() ?? "";
+  if (primary && !isRejectedAddressNoise(primary)) return true;
+  return legacyAddressesForRow(row).length > 0;
+}
+
+/** Backfill address_location from legacy extracted_addresses when the new column is empty. */
+export function syncAddressLocationFromExtracted(row: ReviewQueueRow): void {
+  if (row.address_location?.trim()) return;
+  const legacy = legacyAddressesForRow(row);
+  if (legacy[0]) {
+    row.address_location = legacy[0];
+    return;
+  }
+  const strict = parseJsonStringList(row.extracted_addresses ?? "").filter((address) =>
+    isPlausiblePhysicalAddress(address),
+  );
+  if (strict[0]) row.address_location = strict[0];
+}
+
 export function addressesForRow(row: ReviewQueueRow): string[] {
-  return parseJsonStringList(row.extracted_addresses ?? "");
+  const primary = row.address_location?.trim() ?? "";
+  if (primary && !isRejectedAddressNoise(primary)) {
+    return [primary];
+  }
+  return legacyAddressesForRow(row);
 }
 
 export function contactLinksForRow(row: ReviewQueueRow): ParsedContactLink[] {
@@ -612,5 +695,5 @@ export function contactLinksForRow(row: ReviewQueueRow): ParsedContactLink[] {
 }
 
 export function primaryAddressForRow(row: ReviewQueueRow): string {
-  return addressesForRow(row)[0] ?? "";
+  return row.address_location?.trim() || addressesForRow(row)[0] || "";
 }

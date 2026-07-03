@@ -43,6 +43,10 @@ export type DesignIntakeApiContact = {
   email: string;
   address: string;
   social: string[];
+  /** Additive extraction metadata (optional on older responses). */
+  addressSource?: import("@/lib/addressExtraction").AddressSource;
+  addressConfidence?: import("@/lib/addressExtraction").AddressConfidence;
+  addressMissingReason?: string;
 };
 
 export type DesignIntakeApiContent = {

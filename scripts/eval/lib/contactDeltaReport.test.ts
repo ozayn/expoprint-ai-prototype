@@ -131,11 +131,75 @@ function testRegressionWhenRerunSuccessLosesField(): void {
   assert.deepEqual(report.examplesRegressed[0]?.lost, ["email"]);
 }
 
+function testAddressNewlyFilled(): void {
+  const before = reviewRow({
+    normalized_url: "https://example.com/",
+    domain: "example.com",
+    canonical_domain: "example.com",
+    status: "success",
+  });
+  const after = reviewRow({
+    normalized_url: "https://example.com/",
+    domain: "example.com",
+    canonical_domain: "example.com",
+    status: "success",
+    extracted_addresses: JSON.stringify(["100 Main St, Denver, CO 80202"]),
+    address_location: "100 Main St, Denver, CO 80202",
+  });
+
+  const delta = compareContactFields(before, after);
+  assert.deepEqual(delta.newlyFilled, ["address"]);
+}
+
+function testNoisyOldAddressIgnoredForRegression(): void {
+  const before = reviewRow({
+    normalized_url: "https://example.com/",
+    domain: "example.com",
+    canonical_domain: "example.com",
+    status: "success",
+    extracted_addresses: JSON.stringify(["social handle graphic"]),
+  });
+  const after = reviewRow({
+    normalized_url: "https://example.com/",
+    domain: "example.com",
+    canonical_domain: "example.com",
+    status: "success",
+    extracted_addresses: "",
+  });
+
+  const delta = compareContactFields(before, after);
+  assert.deepEqual(delta.lost, []);
+}
+
+function testPlausibleAddressRegressionDetected(): void {
+  const before = reviewRow({
+    normalized_url: "https://example.com/",
+    domain: "example.com",
+    canonical_domain: "example.com",
+    status: "success",
+    extracted_addresses: JSON.stringify(["100 Main St, Denver, CO 80202"]),
+    address_location: "100 Main St, Denver, CO 80202",
+  });
+  const after = reviewRow({
+    normalized_url: "https://example.com/",
+    domain: "example.com",
+    canonical_domain: "example.com",
+    status: "success",
+    extracted_addresses: "",
+  });
+
+  const delta = compareContactFields(before, after);
+  assert.deepEqual(delta.lost, ["address"]);
+}
+
 function main(): void {
   testOldSuccessNewSuccessKeepsNewContact();
   testOldSuccessNewFailurePreservesBaselineContact();
   testOldFailureNewSuccessFillsContact();
   testRegressionWhenRerunSuccessLosesField();
+  testAddressNewlyFilled();
+  testNoisyOldAddressIgnoredForRegression();
+  testPlausibleAddressRegressionDetected();
   console.log("contactDeltaReport.test.ts: all checks passed");
 }
 

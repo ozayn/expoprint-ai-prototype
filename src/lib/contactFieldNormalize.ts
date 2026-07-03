@@ -56,18 +56,10 @@ export function dedupePhones(values: string[]): string[] {
   return out;
 }
 
+import { dedupeAddressStrings } from "@/lib/addressExtraction";
+
 export function dedupeAddresses(values: string[]): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const v of values) {
-    const t = v.replace(/\s+/g, " ").trim();
-    if (t.length < 12) continue;
-    const key = t.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(t);
-  }
-  return out;
+  return dedupeAddressStrings(values);
 }
 
 export function normalizeContactPhoneField(raw: string): string {

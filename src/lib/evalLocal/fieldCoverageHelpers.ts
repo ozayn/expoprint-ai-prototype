@@ -3,15 +3,15 @@ import {
   parseLogoCandidatesJson,
 } from "./brandExtractionParse";
 import type { BrandAuditRow } from "./brandAuditRow";
+import { hasLegacyAddressForCoverage } from "./contactExtractionParse";
+import { hasOfferingsForRow } from "./offeringsExtractionParse";
+import type { ExtractionCoverageFieldId } from "./extractionCoverage";
+import type { UrlInventoryExtractionStatus } from "./urlInventoryJoin";
 import {
-  addressesForRow,
   emailsForRow,
   phonesForRow,
   socialLinksForRow,
 } from "./contactExtractionParse";
-import { hasOfferingsForRow } from "./offeringsExtractionParse";
-import type { ExtractionCoverageFieldId } from "./extractionCoverage";
-import type { UrlInventoryExtractionStatus } from "./urlInventoryJoin";
 
 export function hasBusinessName(row: BrandAuditRow): boolean {
   return Boolean(row.extracted_business_name?.trim());
@@ -42,7 +42,7 @@ export function hasSocialLinks(row: BrandAuditRow): boolean {
 }
 
 export function hasAddress(row: BrandAuditRow): boolean {
-  return addressesForRow(row).length > 0;
+  return hasLegacyAddressForCoverage(row);
 }
 
 export function hasProductsServices(row: BrandAuditRow): boolean {
