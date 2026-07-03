@@ -1,6 +1,10 @@
 import type { BrandAuditRow } from "./brandAuditRow";
 import { brandAuditSearchHaystack, matchesSearchQuery } from "./evalRowSearch";
 import {
+  rowMatchesDiagnosticFilter,
+  type DiagnosticQuickFilter,
+} from "./evalDiagnostics";
+import {
   matchesFieldFilters,
   type FieldFilterId,
 } from "./fieldCoverageHelpers";
@@ -33,15 +37,18 @@ export type EvalRowFilterInput = {
   search: string;
   statusFilter: EvalStatusFilter;
   fieldFilters: FieldFilterId[];
+  diagnosticFilter?: DiagnosticQuickFilter | "all";
 };
 
 export function filterBrandAuditRows(
   rows: BrandAuditRow[],
   filters: EvalRowFilterInput,
 ): BrandAuditRow[] {
-  const { search, statusFilter, fieldFilters } = filters;
+  const { search, statusFilter, fieldFilters, diagnosticFilter = "all" } =
+    filters;
   if (
     statusFilter === "all" &&
+    diagnosticFilter === "all" &&
     !search.trim() &&
     fieldFilters.length === 0
   ) {
@@ -51,6 +58,9 @@ export function filterBrandAuditRows(
   return rows.filter((row) => {
     const normalized = normalizedStatusFromReviewRow(row);
     if (statusFilter !== "all" && normalized !== statusFilter) {
+      return false;
+    }
+    if (!rowMatchesDiagnosticFilter(row, diagnosticFilter)) {
       return false;
     }
     if (!matchesSearchQuery(brandAuditSearchHaystack(row), search)) {
@@ -100,13 +110,27 @@ export function filterUrlInventoryRows(
   filters: EvalRowFilterInput,
   options?: { omitPartnerFields?: boolean },
 ): UrlInventoryRow[] {
-  const { search, statusFilter, fieldFilters } = filters;
+  const { search, statusFilter, fieldFilters, diagnosticFilter = "all" } =
+    filters;
   const omitPartner = options?.omitPartnerFields ?? false;
 
   return rows.filter((row) => {
     const normalized = normalizedStatusFromInventoryRow(row);
     if (statusFilter !== "all" && normalized !== statusFilter) {
       return false;
+    }
+    if (
+      row.review &&
+      !rowMatchesDiagnosticFilter(row.review, diagnosticFilter)
+    ) {
+      return false;
+    }
+    if (!row.review) {
+      if (diagnosticFilter === "failed") {
+        if (normalized !== "failed") return false;
+      } else {
+        return false;
+      }
     }
     if (!matchesSearchQuery(searchHaystackForInventoryRow(row, omitPartner), search)) {
       return false;

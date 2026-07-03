@@ -1,11 +1,15 @@
 import { CoverageByFieldChart } from "./CoverageByFieldChart";
+import { ExtractionDiagnosticsPanel } from "./ExtractionDiagnosticsPanel";
 import { ScrapeDepthChart } from "./ScrapeDepthChart";
 import type { BrandAuditRow } from "@/lib/evalLocal/brandAuditRow";
+import type { EvalViewerQueryParams } from "@/lib/evalLocal/evalViewerQuery";
 import type { UrlInventoryStats } from "@/lib/evalLocal/urlInventoryJoin";
 
 type Props = {
   rows: BrandAuditRow[];
   inventoryStats?: UrlInventoryStats | null;
+  basePath?: string;
+  searchParams?: EvalViewerQueryParams;
 };
 
 function formatInventoryStatsLine(stats: UrlInventoryStats): string {
@@ -30,7 +34,12 @@ function formatInventoryStatsLine(stats: UrlInventoryStats): string {
   return parts.join(" · ");
 }
 
-export function BrandAuditCoverageSummary({ rows, inventoryStats }: Props) {
+export function BrandAuditCoverageSummary({
+  rows,
+  inventoryStats,
+  basePath = "/internal/eval",
+  searchParams = {},
+}: Props) {
   const hasExtraction = rows.length > 0;
   const hasInventory =
     inventoryStats && inventoryStats.totalRawCandidates > 0;
@@ -51,10 +60,17 @@ export function BrandAuditCoverageSummary({ rows, inventoryStats }: Props) {
       ) : null}
 
       {hasExtraction ? (
-        <div className="grid gap-8 md:grid-cols-2 md:gap-6">
-          <CoverageByFieldChart rows={rows} />
-          <ScrapeDepthChart rows={rows} />
-        </div>
+        <>
+          <div className="grid gap-8 md:grid-cols-2 md:gap-6">
+            <CoverageByFieldChart rows={rows} />
+            <ScrapeDepthChart rows={rows} />
+          </div>
+          <ExtractionDiagnosticsPanel
+            rows={rows}
+            basePath={basePath}
+            searchParams={searchParams}
+          />
+        </>
       ) : null}
     </section>
   );

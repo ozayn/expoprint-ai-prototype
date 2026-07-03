@@ -25,6 +25,7 @@ import {
   filterUrlInventoryRows,
   normalizedStatusFromInventoryRow,
 } from "@/lib/evalLocal/evalRowFilters";
+import { parseDiagnosticFilterParam } from "@/lib/evalLocal/evalDiagnostics";
 import type { EvalViewerQueryParams } from "@/lib/evalLocal/evalViewerQuery";
 import { showUrlInventoryVariants } from "@/lib/evalLocal/evalViewerQuery";
 import { evalTableColumnHeaderLabel } from "@/lib/evalLocal/evalTableColumns";
@@ -183,6 +184,7 @@ export function UrlInventoryTable({
     () => countInventoryRowsByStatus(rows),
     [rows],
   );
+  const diagnosticFilter = parseDiagnosticFilterParam(searchParams.diagnostic);
 
   const filtered = useMemo(() => {
     const quickFiltered = filterUrlInventoryQuick(rows, quickFilter);
@@ -194,6 +196,7 @@ export function UrlInventoryTable({
       search,
       statusFilter,
       fieldFilters,
+      diagnosticFilter,
     }, { omitPartnerFields });
   }, [
     rows,
@@ -202,6 +205,7 @@ export function UrlInventoryTable({
     search,
     statusFilter,
     fieldFilters,
+    diagnosticFilter,
     omitPartnerFields,
   ]);
 

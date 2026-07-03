@@ -21,6 +21,8 @@ export type EvalViewerQueryParams = {
   variants?: string;
   /** URL path type filter: root | shallow | deep */
   urlType?: string;
+  /** Diagnostic quick filter: failed | shallow | blocked | timeout | partial */
+  diagnostic?: string;
 };
 
 export type EvalViewMode = "gallery" | "table" | "inventory";
@@ -90,6 +92,9 @@ export function buildEvalViewerQueryString(
   const urlType = params.urlType?.trim();
   if (urlType) q.set("urlType", urlType);
 
+  const diagnostic = params.diagnostic?.trim();
+  if (diagnostic) q.set("diagnostic", diagnostic);
+
   return q;
 }
 
@@ -115,6 +120,9 @@ export function patchEvalViewerQuery(
   }
   if (patch.urlType === "" || patch.urlType === "all") {
     delete next.urlType;
+  }
+  if (patch.diagnostic === "" || patch.diagnostic === "all") {
+    delete next.diagnostic;
   }
   return next;
 }

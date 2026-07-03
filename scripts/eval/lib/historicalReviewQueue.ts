@@ -65,6 +65,13 @@ export const REVIEW_QUEUE_COLUMNS = [
   "palette_raw_color_count",
   "palette_distinct_color_count",
   "pages_inspected",
+  "pages_attempted",
+  "pages_failed",
+  "scrape_depth_diagnostics",
+  "extraction_warnings",
+  "website_fetch_status",
+  "website_fetch_reason",
+  "website_final_url",
   "extraction_provider",
   "extraction_model",
   "business_name_score",
@@ -190,6 +197,13 @@ function emptyExpoFields(): Pick<
   | "palette_raw_color_count"
   | "palette_distinct_color_count"
   | "pages_inspected"
+  | "pages_attempted"
+  | "pages_failed"
+  | "scrape_depth_diagnostics"
+  | "extraction_warnings"
+  | "website_fetch_status"
+  | "website_fetch_reason"
+  | "website_final_url"
   | "extraction_provider"
   | "extraction_model"
 > {
@@ -217,8 +231,57 @@ function emptyExpoFields(): Pick<
     palette_raw_color_count: "",
     palette_distinct_color_count: "",
     pages_inspected: "",
+    pages_attempted: "",
+    pages_failed: "",
+    scrape_depth_diagnostics: "",
+    extraction_warnings: "",
+    website_fetch_status: "",
+    website_fetch_reason: "",
+    website_final_url: "",
     extraction_provider: "",
     extraction_model: "",
+  };
+}
+
+function scrapeMetadataFromExpo(
+  expo: DesignIntakeExtractResponse | undefined,
+): Pick<
+  ReviewQueueRow,
+  | "pages_attempted"
+  | "pages_failed"
+  | "scrape_depth_diagnostics"
+  | "extraction_warnings"
+  | "website_fetch_status"
+  | "website_fetch_reason"
+  | "website_final_url"
+> {
+  const empty = {
+    pages_attempted: "",
+    pages_failed: "",
+    scrape_depth_diagnostics: "",
+    extraction_warnings: "",
+    website_fetch_status: "",
+    website_fetch_reason: "",
+    website_final_url: "",
+  };
+  if (!expo?.metadata) return empty;
+
+  const meta = expo.metadata;
+  const wf = meta.websiteFetch;
+  const diagnostics = wf?.scrapeDepthDiagnostics ?? [];
+  const warnings = meta.warnings ?? [];
+
+  return {
+    pages_attempted:
+      typeof wf?.pagesAttempted === "number" ? String(wf.pagesAttempted) : "",
+    pages_failed:
+      typeof wf?.pagesFailed === "number" ? String(wf.pagesFailed) : "",
+    scrape_depth_diagnostics:
+      diagnostics.length > 0 ? JSON.stringify(diagnostics) : "",
+    extraction_warnings: warnings.length > 0 ? JSON.stringify(warnings) : "",
+    website_fetch_status: wf?.status?.trim() ?? "",
+    website_fetch_reason: wf?.reason?.trim() ?? "",
+    website_final_url: wf?.finalUrl?.trim() ?? "",
   };
 }
 
@@ -349,6 +412,7 @@ function extractExpoFields(
       typeof meta?.pagesInspected === "number"
         ? String(meta.pagesInspected)
         : "",
+    ...scrapeMetadataFromExpo(expo),
     extraction_provider: meta?.source?.trim() ?? "",
     extraction_model: meta?.claude?.model?.trim() ?? "",
   };

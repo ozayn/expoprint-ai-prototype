@@ -8,6 +8,7 @@ import { useOptionalEvalViewerFilters } from "./EvalViewerFilterContext";
 import type { EvalViewMode } from "./EvalViewToggle";
 import type { BrandAuditRow } from "@/lib/evalLocal/brandAuditRow";
 import type { EvalViewerQueryParams } from "@/lib/evalLocal/evalViewerQuery";
+import { parseDiagnosticFilterParam } from "@/lib/evalLocal/evalDiagnostics";
 import {
   countBrandAuditRowsByStatus,
   filterBrandAuditRows,
@@ -33,13 +34,16 @@ function FilteredGallery({
   rows,
   emptyMessage,
   omitPartnerFields,
+  searchParams = {},
 }: {
   rows: BrandAuditRow[];
   emptyMessage?: string;
   omitPartnerFields?: boolean;
+  searchParams?: EvalViewerQueryParams;
 }) {
   const filterCtx = useOptionalEvalViewerFilters();
   const statusCounts = useMemo(() => countBrandAuditRowsByStatus(rows), [rows]);
+  const diagnosticFilter = parseDiagnosticFilterParam(searchParams?.diagnostic);
 
   const filtered = useMemo(() => {
     if (!filterCtx) return rows;
@@ -47,8 +51,9 @@ function FilteredGallery({
       search: filterCtx.search,
       statusFilter: filterCtx.statusFilter,
       fieldFilters: filterCtx.fieldFilters,
+      diagnosticFilter,
     });
-  }, [rows, filterCtx]);
+  }, [rows, filterCtx, diagnosticFilter]);
 
   const successfulInFiltered = filtered.filter(
     (r) => normalizedStatusFromReviewRow(r) === "success",
@@ -117,6 +122,7 @@ export function EvalAuditMain({
         rows={rows}
         emptyMessage={emptyMessage}
         omitPartnerFields={omitPartnerFields}
+        searchParams={searchParams}
       />
     );
   }
@@ -125,6 +131,7 @@ export function EvalAuditMain({
       filename={reviewFilename ?? ""}
       rows={rows}
       omitPartnerFields={omitPartnerFields}
+      searchParams={searchParams}
     />
   );
 }

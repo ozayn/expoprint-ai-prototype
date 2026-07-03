@@ -121,6 +121,15 @@ export function sanitizeReviewQueueRecord(
   row.error_message = sanitizePublishedErrorMessage(record.error_message ?? "");
   row.elapsed_ms = record.elapsed_ms?.trim() ?? "";
   row.pages_inspected = record.pages_inspected?.trim() ?? "";
+  row.pages_attempted = record.pages_attempted?.trim() ?? "";
+  row.pages_failed = record.pages_failed?.trim() ?? "";
+  row.scrape_depth_diagnostics = record.scrape_depth_diagnostics?.trim() ?? "";
+  row.extraction_warnings = record.extraction_warnings?.trim() ?? "";
+  row.website_fetch_status = record.website_fetch_status?.trim() ?? "";
+  row.website_fetch_reason = record.website_fetch_reason?.trim() ?? "";
+  row.website_final_url = options.includeDomains
+    ? displayUrlHostOnly(record.website_final_url ?? "")
+    : "";
   row.extraction_provider = record.extraction_provider?.trim() ?? "";
   row.extraction_model = record.extraction_model?.trim() ?? "";
   row.extracted_business_name = record.extracted_business_name?.trim() ?? "";

@@ -165,6 +165,8 @@ export function BrandAuditViewer({
         <BrandAuditCoverageSummary
           rows={displayRows}
           inventoryStats={inventoryStats}
+          basePath={basePath}
+          searchParams={searchParams}
         />
 
         {dataKind === "local" &&

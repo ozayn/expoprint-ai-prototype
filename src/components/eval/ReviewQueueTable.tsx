@@ -24,6 +24,11 @@ import {
 import type { BrandAuditRow } from "@/lib/evalLocal/brandAuditRow";
 import { parseDuplicateVariants } from "@/lib/evalLocal/evalCanonicalDedup";
 import {
+  diagnosticReasonsForRow,
+  parseExtractionWarnings,
+  parseScrapeDepthDiagnostics,
+} from "@/lib/evalLocal/evalDiagnostics";
+import {
   countBrandAuditRowsByStatus,
   filterBrandAuditRows,
   normalizedStatusFromReviewRow,
@@ -47,6 +52,8 @@ import {
 } from "./evalTableLayout";
 import { EvalFilterControls } from "./EvalFilterControls";
 import { useOptionalEvalViewerFilters } from "./EvalViewerFilterContext";
+import { parseDiagnosticFilterParam } from "@/lib/evalLocal/evalDiagnostics";
+import type { EvalViewerQueryParams } from "@/lib/evalLocal/evalViewerQuery";
 import {
   newestSourceReviewQueueFromSources,
   resolveSourceReviewQueueFromReview,
@@ -56,12 +63,14 @@ type Props = {
   filename: string;
   rows: BrandAuditRow[];
   omitPartnerFields?: boolean;
+  searchParams?: EvalViewerQueryParams;
 };
 
 export function ReviewQueueTable({
   filename,
   rows,
   omitPartnerFields = false,
+  searchParams = {},
 }: Props) {
   const filterCtx = useOptionalEvalViewerFilters();
   const paginationKey = filterCtx?.paginationKey ?? 0;
@@ -88,6 +97,7 @@ export function ReviewQueueTable({
     expandedRow?.paginationKey === paginationKey ? expandedRow.index : null;
 
   const statusCounts = useMemo(() => countBrandAuditRowsByStatus(rows), [rows]);
+  const diagnosticFilter = parseDiagnosticFilterParam(searchParams.diagnostic);
 
   const filtered = useMemo(() => {
     if (!filterCtx) return rows;
@@ -95,8 +105,9 @@ export function ReviewQueueTable({
       search: filterCtx.search,
       statusFilter: filterCtx.statusFilter,
       fieldFilters: filterCtx.fieldFilters,
+      diagnosticFilter,
     });
-  }, [rows, filterCtx]);
+  }, [rows, filterCtx, diagnosticFilter]);
 
   const successfulInFiltered = filtered.filter(
     (r) => normalizedStatusFromReviewRow(r) === "success",
@@ -286,6 +297,20 @@ export function ExpandedRowDetails({
     row.extracted_summary.trim() ||
     row.extracted_tagline.trim();
 
+  const scrapeDiagnostics = parseScrapeDepthDiagnostics(row);
+  const inferredDiagnostics = diagnosticReasonsForRow(row);
+  const warnings = parseExtractionWarnings(row);
+  const hasScrapeDiagnostics =
+    scrapeDiagnostics.length > 0 ||
+    inferredDiagnostics.length > 0 ||
+    warnings.length > 0 ||
+    row.website_fetch_status.trim() ||
+    row.website_fetch_reason.trim() ||
+    row.pages_attempted.trim() ||
+    row.pages_failed.trim() ||
+    row.website_final_url.trim() ||
+    row.error_message.trim();
+
   return (
     <div className="space-y-8">
       <div className="grid gap-8 lg:grid-cols-2">
@@ -328,11 +353,49 @@ export function ExpandedRowDetails({
           </h4>
           <dl className="mt-2 space-y-2 text-sm text-zinc-800">
             <EvalDetailField label="pages inspected" value={row.pages_inspected} />
+            <EvalDetailField label="pages attempted" value={row.pages_attempted} />
+            <EvalDetailField label="pages fetched" value={row.pages_inspected} />
+            <EvalDetailField label="pages failed" value={row.pages_failed} />
             <EvalDetailField label="provider / model" value={providerModel} />
             <EvalDetailField label="elapsed ms" value={row.elapsed_ms} />
             <EvalDetailField label="error" value={row.error_message} />
           </dl>
         </div>
+
+        {hasScrapeDiagnostics ? (
+          <div>
+            <h4 className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">
+              Scrape diagnostics
+            </h4>
+            <dl className="mt-2 space-y-2 text-sm text-zinc-800">
+              <EvalDetailField
+                label="scrapeDepthDiagnostics"
+                value={
+                  scrapeDiagnostics.length > 0
+                    ? scrapeDiagnostics.join(", ")
+                    : inferredDiagnostics.join(", ")
+                }
+              />
+              <EvalDetailField
+                label="warnings"
+                value={warnings.length > 0 ? warnings.join(" · ") : ""}
+              />
+              <EvalDetailField
+                label="websiteFetch.status"
+                value={row.website_fetch_status}
+              />
+              <EvalDetailField
+                label="websiteFetch.reason"
+                value={row.website_fetch_reason}
+              />
+              <EvalUrlDetailField
+                label="finalUrl"
+                value={row.website_final_url}
+                row={row}
+              />
+            </dl>
+          </div>
+        ) : null}
 
         {hasIdentity ? (
           <div>
